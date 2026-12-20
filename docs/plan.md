@@ -135,3 +135,4 @@ Två avsnitt, i stort sett lika varandra.
 - Orsak: prototypens egen ekodämpning sänkte diskanten (oftast 1-2 dB, ibland 4 dB eller mer). DeepFilterNet påverkade s-ljuden knappt. Dessutom kunde nivå- och mickvalet sänka s-ljud som om de vore pauser.
 - Åtgärd i ljudtest 4: s- och f-ljud känns igen och skyddas, diskanten dämpas högst ett par dB och mick 1 får lite mer diskant. Ekomåttet är oförändrat. Väntar på lyssning.
 - mp3 i 96 kbps ger mätbart mer fel i den högsta diskanten än 128 kbps. Båda jämförs i testet.
+- Ljudtest 5 (0:41-0:51): grötiga s-ljud sitter främst i källan (komprimerad m4a, cirka 130 kbps AAC i stereo), och diskantlyftet förstärker det. Användaren hörde ingen skillnad mellan tre diskantnivåer. Valt: mjukare diskant (hylla -3,5 dB från 6 kHz efter övrig bearbetning). Wav från inspelningen vore den verkliga lösningen.
