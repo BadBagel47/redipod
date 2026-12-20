@@ -11,12 +11,13 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 
 ## Nuläge
 
-- 2026-12-20: Repot var tomt (inga commits, branches, issues eller pull requests). Planen från chatten är inlagd. Ingen kod finns och inget ljud är testat.
+- 2026-12-20: Repot var tomt (inga commits, branches, issues eller pull requests). Planen från chatten är inlagd. Ingen appkod finns.
+- 2026-12-20: Ljudtest på sex korta ställen ur två avsnitt. Varianter skickade till användaren i chatten, väntar på bedömning. Prototypen ligger på branchen claude/sound-test ([wip], ska inte mergas som den är).
 
 ## Nästa steg
 
-1. D-001: välj ut metoder och kontrollera licenser, förbered ljudtestet. Kan göras utan provklipp.
-2. D-002: ljudtest på riktigt material. Väntar på provklipp från användaren.
+1. D-002: användaren lyssnar och väljer variant. Justera därefter och prova på fler avsnitt (fyra till finns).
+2. D-001: fler gratis ekometoder kan jämföras, t.ex. DeepFilterNet. Att köra dess färdiga program stoppades av agentmiljöns säkerhetsläge 2026-12-20, kräver användarens godkännande.
 3. D-003: plattform (webbapp eller Mac-app). Beslutas av användaren.
 4. Därefter bygge, se BACKLOG.md.
 

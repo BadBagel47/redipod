@@ -85,3 +85,15 @@ Rum med textilier i stället för kala väggar, och mickarna högt på bröstet,
 ## Senare idéer
 
 Klippning via text, borttagning av utfyllnadsord och automatiska pauser. Ljudet måste sitta först.
+
+## Mätresultat 2026-12-20
+
+Två avsnitt, i stort sett lika varandra.
+
+- Svagt inspelat (cirka -33 LUFS) men ingen digital överstyrning, toppar kring -10 dB. Brusgolvet är lågt.
+- Den andra personens mick ligger bara cirka 5-8 dB lägre när en person pratar. Läckaget är alltså stort.
+- Den ena pratar cirka tre fjärdedelar av tiden och är några dB starkare.
+- Ljudet är dovt: lite energi över 2 kHz, särskilt i den ena micken.
+- Fungerade i prototypen: gradvis val av mick utan hård tystning, långsam nivåkurva per person från hela avsnittet och lätt diskanthöjning. Skillnaden mellan provställena minskade från cirka 5 till knappt 2 dB.
+- Jämnare nivåer lyfter även ekot, så nivå och ekoborttagning måste ställas in tillsammans.
+- Vid den starkaste ekoborttagningen försvann 1,5 % av talet på ett av sex ställen enligt taldetekteringen, annars högst 0,5 %.

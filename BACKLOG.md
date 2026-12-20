@@ -9,7 +9,7 @@ Prioriterat för: ljudet först, eftersom det avgör om appen är värd att bygg
 
 - **A** – stark modell, hög nivå – Förbered ljudtestet
   - D-001 – Välj ut gratis metoder och kontrollera licenserna, så att provklippet kan testas direkt
-- **B** – stark modell, hög nivå – Ljudtest – bygger på A – väntar på provklipp
+- **B** – stark modell, hög nivå – Ljudtest – bygger på A – väntar på lyssning
   - D-002 – Före/efter-varianter som användaren lyssnar på och väljer mellan
 - **C** – standardmodell, hög nivå – Grundappen – bygger på B
   - D-003, F-004, F-005, F-006 – Öppna fil, se ljudvågen, klippa och exportera
@@ -23,8 +23,8 @@ Prioriterat för: ljudet först, eftersom det avgör om appen är värd att bygg
 
 | ID | Prioritet | Status | Beskrivning |
 |---|---|---|---|
-| D-001 | Hög | Öppen | Välj metoder för eko, läckage och nivåer. Kontrollera licens för både kod och modellvikter (gratis, kommersiellt bruk, får spridas vidare). Bygg ett testflöde och prova det på fritt licensierat tal. |
-| D-002 | Hög | Väntar på provklipp | Ljudtest på riktigt material enligt docs/plan.md. |
+| D-001 | Hög | Pågår 2026-12-20, claude/sound-test | Välj metoder för eko, läckage och nivåer. Kontrollera licens för både kod och modellvikter (gratis, kommersiellt bruk, får spridas vidare). Bygg ett testflöde och prova det på fritt licensierat tal. |
+| D-002 | Hög | Pågår 2026-12-20, väntar på lyssning | Ljudtest på riktigt material enligt docs/plan.md. |
 | D-003 | Hög | Väntar på svar | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Är det en webbapp behöver användaren även välja egen design eller den gemensamma basdesignen (WEB.md punkt 9). |
 | F-004 | Hög | Öppen | Öppna m4a, wav och mp3, visa ljudvågen per kanal och spela upp. Byggs så att fler än två kanaler kan läggas till. |
 | F-005 | Hög | Öppen | Klippa början, slut och partier inuti, med mjuka övergångar och ångra. |
