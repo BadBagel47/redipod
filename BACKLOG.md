@@ -30,7 +30,7 @@ Prioriterat för: ljudet först, eftersom det avgör om appen är värd att bygg
 | F-005 | Hög | Öppen | Klippa början, slut och partier inuti, med mjuka övergångar och ångra. |
 | F-006 | Hög | Öppen | Export, med mono mp3 96 kbps som förval. |
 | F-007 | Hög | Öppen | Studioljud: bearbetningskedjan i docs/plan.md, körs en gång och sparas. |
-| F-008 | Hög | Öppen | Före/efter med samma ljudstyrka, få reglage som slår igenom direkt, markerade osäkra ställen som kan justeras var för sig. |
+| F-008 | Hög | Öppen | Före/efter med samma ljudstyrka, få reglage som slår igenom direkt, markerade osäkra ställen som kan justeras var för sig. Lokala justeringar (förslag 2026-12-21): på ett markerat ställe eller en egen markering väljs t.ex. mer/mindre lyft, mindre ekoborttagning eller mer original. De gäller bara den biten, hörs direkt, syns som ett band i ljudvågen och kan tas bort. |
 | F-009 | Medel | Öppen | Spara arbetet och fortsätt senare, samt återanvända inställningar. Varna för inspelningsproblem. |
 | F-010 | Medel | Öppen | Öppen källkod: välj licens, README, licenslista för allt som ingår, CodeQL. |
 | F-013 | Medel | Öppen | Tystnad i slutet: appen hittar var tal och eventuell musik slutar, tonar ut och lägger ett valt antal sekunder tystnad. Sekunderna sparas som förval. Skräpljud efteråt (skrap på bord, andra ljud i rummet) räknas inte som innehåll och tas bort. Slutpunkten visas i ljudvågen och kan flyttas. Väntar på svar: antal sekunder (rekommendation 2) och helt tyst eller svagt rumsljud (rekommendation helt tyst efter uttoning). |
