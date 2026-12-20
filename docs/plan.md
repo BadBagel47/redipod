@@ -128,3 +128,10 @@ Två avsnitt, i stort sett lika varandra.
 - Skrattet låter bra men har mer eko. Användaren föredrar eko framför konstig röst. Ett mellanläge med mild ekodämpning i skratt används nu. Starkare dämpning gav hack.
 - Helt avsnitt (cirka 31 minuter) kört med valda inställningar. Cirka 1,1 % av talet bedöms försvagat av taldetekteringen, längsta sammanhängande luckor cirka 0,3 s vid 11:40, 16:08 och 21:54. Väntar på lyssning.
 - Prototypen tar cirka 25 minuter och 4 GB minne per avsnitt. En webbversion behöver därför en snålare ekoborttagning. Det måste provas i webbläsare innan appen byggs (D-003).
+
+### S- och f-ljud
+
+- Användaren: s- och f-ljud har lägre kvalitet i hela avsnittet, främst i den ljusare rösten (mick 1).
+- Orsak: prototypens egen ekodämpning sänkte diskanten (oftast 1-2 dB, ibland 4 dB eller mer). DeepFilterNet påverkade s-ljuden knappt. Dessutom kunde nivå- och mickvalet sänka s-ljud som om de vore pauser.
+- Åtgärd i ljudtest 4: s- och f-ljud känns igen och skyddas, diskanten dämpas högst ett par dB och mick 1 får lite mer diskant. Ekomåttet är oförändrat. Väntar på lyssning.
+- mp3 i 96 kbps ger mätbart mer fel i den högsta diskanten än 128 kbps. Båda jämförs i testet.
