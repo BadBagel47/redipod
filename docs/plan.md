@@ -1,0 +1,87 @@
+# Plan
+
+Sammanfattning av planeringen med användaren 2026-12-20. Det som är märkt *förslag* är agentens och kan ändras efter ljudtestet.
+
+## Förutsättningar
+
+- Avsnitten är cirka 30 minuter.
+- Källfilen är m4a i stereo med en mick per kanal. Båda rösterna hörs alltid i båda mickarna, olika mycket från gång till gång.
+- Två personer, i samma rum hittills. Rummet kan variera framöver och en gäst kan förekomma.
+- Mickarna är enligt uppgift från Røde och fästa på kläderna. Modell och inställningar är okända. Andra än användaren spelar in.
+- Användaren är inte ljudkunnig och läser inte kod. Appen ska göra rätt från början och bara fråga om det den är osäker på.
+
+## Problem att lösa
+
+1. Rumseko.
+2. Ojämna nivåer.
+3. Svagt tal klipps bort helt i Adobe Podcast.
+4. Starka partier (t.ex. skratt) dämpas så att det låter konstigt.
+5. Varje justering kräver ny export av allt, med många testvändor.
+6. Början och slutet behöver klippas, ibland även partier inuti.
+
+## Ljudkrav
+
+- Svagt tal försvinner aldrig. Ingen hård tystning: micken där ingen pratar sänks bara försiktigt, och lite av originalet kan ligga kvar i botten.
+- När det är oklart om något är svagt tal eller läckage lämnas hellre lite eko kvar än att tal klipps bort.
+- Starka partier sänks mjukt, utan pumpning. Skratt får vara starkare än tal.
+- En röst påverkar inte nivån på den andra.
+- Rösterna ska låta som sig själva. Metoder som filtrerar går före metoder som återskapar rösten.
+
+## Bearbetningskedja (förslag)
+
+1. Dela upp kanalerna och analysera hela avsnittet, per person.
+2. Höj svaga partier före ekoborttagningen.
+3. Minska eko och brus per kanal, skonsammare vid skratt och rop.
+4. Jämför kanalerna och sänk läckaget försiktigt.
+5. Jämna nivåerna långsamt, per person, med framförhållning.
+6. Lätt tonbalans och lätt begränsning av de högsta topparna.
+7. Mixa till mono och lägg slutvolymen på vanlig poddnivå.
+
+## Användning (förslag)
+
+- Dra in filen, klipp, tryck på en knapp, lyssna, exportera.
+- Få reglage: ekoborttagning, balans mellan rösterna och hur mycket original som ligger kvar.
+- Före/efter spelas lika starkt, annars låter det starkare bättre även när det inte är det.
+- Osäkra ställen (tal som kan ha försvunnit, starka partier) markeras i ljudvågen och kan justeras var för sig.
+- Den tunga bearbetningen körs en gång per avsnitt och sparas. Klipp och reglage slår igenom direkt vid lyssning.
+- Originalet ändras aldrig. Allt går att ångra och ett avsnitt går att fortsätta på senare.
+- Klipp tonas så att det inte knäpper.
+- Varning om inspelningsproblem, t.ex. en för svag mick eller överstyrning.
+
+## Plattform (öppen, D-003)
+
+- Användaren undviker helst lokal installation på sin Mac och kodar i molnet.
+- Webbapp som bearbetar ljudet i webbläsaren: inget att installera, ingen kostnad och ljudet lämnar inte datorn. Begränsar vilka modeller som går att köra och hur snabbt det går.
+- Mac-app: kan köra tyngre modeller, men kräver installation.
+- Rekommendation: webbapp, om ljudtestet visar att de lättare metoderna räcker.
+
+## Risker
+
+- DeepFilterNet är en lätt kandidat som går att köra i webbläsare, men forskning pekar på en inbyggd begränsning i just ekoborttagning: https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11820353/
+- Läckage är svårast att skilja från svagt tal när båda pratar samtidigt.
+- Överstyrning i originalet kan mildras men inte återställas helt.
+- Vissa Røde-mickar har automatisk nivåjustering som kan ha orsakat dämpningar redan i inspelningen.
+- Svenska röster måste testas. Modeller är ofta tränade mest på andra språk.
+- Inget löfte om att nå Adobes nivå på ekoborttagning.
+
+## Ljudtest (D-002)
+
+- Material: 1–2 minuter original i stereo med svagt tal, gärna ett skratt och ett ställe där båda pratar samtidigt. Gärna samma parti från Adobe Podcast som jämförelse.
+- Kontrollera först vad som är skadat redan i originalet.
+- Gör ett par varianter, lika starka, som användaren bedömer genom att lyssna.
+- Gratisversionerna av Adobe Podcast och Auphonic används bara som jämförelse.
+- Godkänt när svagt tal finns kvar, starka partier inte pumpar, ekot har minskat hörbart och rösterna låter naturliga.
+
+## Frågor till dem som spelar in
+
+- Vilken modell är mickarna?
+- Är automatisk nivåjustering (GainAssist) eller brusreducering påslagen?
+- Går det att få wav, eller mickarnas egen inspelning om de har en?
+
+## Inspelningstips
+
+Rum med textilier i stället för kala väggar, och mickarna högt på bröstet, ungefär en handsbredd under hakan.
+
+## Senare idéer
+
+Klippning via text, borttagning av utfyllnadsord och automatiska pauser. Ljudet måste sitta först.

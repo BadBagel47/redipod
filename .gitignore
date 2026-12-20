@@ -1,0 +1,17 @@
+# Recordings must never be committed (public repo)
+*.m4a
+*.mp3
+*.wav
+*.aac
+*.flac
+*.ogg
+*.opus
+*.aif
+*.aiff
+*.caf
+/local/
+
+.env
+.env.*
+node_modules/
+.DS_Store
