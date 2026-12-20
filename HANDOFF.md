@@ -50,5 +50,7 @@ Användarens beslut 2026-12-20:
 
 ## Documentation map
 
+- Designskisser (privat Design-artefakt, 2026-12-21): https://claude.ai/artifact/MqTMxcLPhFQFgGnVDSLs5x – A mörk med checklista under ljudvågen, B ljus med sidopanel, samt start och analys. Väntar på användarens val.
+
 - [docs/plan.md](docs/plan.md): bakgrund, ljudkrav, upplägg, risker och testplan
 - [BACKLOG.md](BACKLOG.md): backlog och körförslag
