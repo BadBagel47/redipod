@@ -40,6 +40,7 @@ Prioriterat för: ljudet först, eftersom det avgör om appen är värd att bygg
 
 - F-011 – Klippning via text, borttagning av utfyllnadsord och automatiska pauser
 - F-012 – Intro, outro och musik
+- F-017 – Separata spår i ljudvågen, ett per mick. Valt bort till förmån för en gemensam ljudvåg med färg per röst (2026-12-21).
 - F-016 – Klädprassel, munljud, andning och brum. Inte hört i avsnitten än (2026-12-21). Tas upp om det dyker upp, med exempel att testa på.
 - F-015 – Plugin till DaVinci Resolve (VST3/AU) för klipp. Kräver att ljudmotorn hålls separat från appens gränssnitt. Bearbetningen behöver se hela klippet i förväg, så plugin-varianten blir troligen analysera, sedan cachea eller bouncea i Resolve.
 

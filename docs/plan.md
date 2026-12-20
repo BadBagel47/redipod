@@ -147,3 +147,4 @@ Två avsnitt, i stort sett lika varandra.
 - AI-modellen är snabb i webbläsaren. WPE är flaskhalsen men delas upp på alla kärnor, och koden kan optimeras.
 - Väntar på att användaren kör testet på sin Mac.
 - Ej testat än: hela bearbetningskedjan i webbläsaren (DeepFilterNets förberedelse och efterbehandling, nivåer, mix, mp3-export) och strömmande avkodning för att spara minne.
+- 2026-12-21, användarens Mac (9 kärnor, Brave i Claude-appen): avkodning av 34,6 min på 3,2 s, cirka 800 MB. Testet stoppades när sidan öppnades inuti Claude-appen, eftersom den inte tillåter arbetstrådar. Behöver köras som nedladdad fil.
