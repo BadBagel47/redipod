@@ -30,6 +30,8 @@ Användarens beslut 2026-12-20:
 - Appen ska kunna släppas som öppen källkod om den blir bra. Det räcker att den fungerar för användaren till en början.
 - Naturliga röster går före helt ekofritt ljud. Det som stör mest är röster som låter bearbetade.
 - Intro, outro och musik ingår inte i dagsläget.
+- Appen är på engelska, eftersom den kan släppas publikt (2026-12-21).
+- Eget utseende för appen, med standardfixarna från WEB.md (2026-12-21).
 - Export är oftast mono mp3, 96 kbps. Användaren hörde ingen skillnad mot 128 kbps i ljudtest 4, så 96 behålls.
 - Ljudet utgår från versionen Mindre eko i ljudtest 3 (docs/plan.md).
 - Hellre eko än konstig röst, även i skratt.

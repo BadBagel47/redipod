@@ -25,7 +25,7 @@ Prioriterat för: ljudet först, eftersom det avgör om appen är värd att bygg
 |---|---|---|---|
 | D-001 | Hög | Pågår 2026-12-20, claude/sound-test | Välj metoder för eko, läckage och nivåer. Kontrollera licens för både kod och modellvikter (gratis, kommersiellt bruk, får spridas vidare). Bygg ett testflöde och prova det på fritt licensierat tal. |
 | D-002 | Hög | Pågår 2026-12-20, väntar på lyssning | Ljudtest på riktigt material enligt docs/plan.md. |
-| D-003 | Hög | Väntar på svar | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Är det en webbapp behöver användaren även välja egen design eller den gemensamma basdesignen (WEB.md punkt 9). |
+| D-003 | Hög | Väntar på svar | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
 | F-004 | Hög | Öppen | Öppna m4a, wav och mp3, visa ljudvågen per kanal och spela upp. Byggs så att fler än två kanaler kan läggas till. |
 | F-005 | Hög | Öppen | Klippa början, slut och partier inuti, med mjuka övergångar och ångra. |
 | F-006 | Hög | Öppen | Export, med mono mp3 96 kbps som förval. |
@@ -40,6 +40,7 @@ Prioriterat för: ljudet först, eftersom det avgör om appen är värd att bygg
 
 - F-011 – Klippning via text, borttagning av utfyllnadsord och automatiska pauser
 - F-012 – Intro, outro och musik
+- F-016 – Klädprassel, munljud, andning och brum. Inte hört i avsnitten än (2026-12-21). Tas upp om det dyker upp, med exempel att testa på.
 - F-015 – Plugin till DaVinci Resolve (VST3/AU) för klipp. Kräver att ljudmotorn hålls separat från appens gränssnitt. Bearbetningen behöver se hela klippet i förväg, så plugin-varianten blir troligen analysera, sedan cachea eller bouncea i Resolve.
 
 ## Done
