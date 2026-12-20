@@ -25,7 +25,7 @@ Prioriterat för: ljudet först, eftersom det avgör om appen är värd att bygg
 |---|---|---|---|
 | D-001 | Hög | Pågår 2026-12-20, claude/sound-test | Välj metoder för eko, läckage och nivåer. Kontrollera licens för både kod och modellvikter (gratis, kommersiellt bruk, får spridas vidare). Bygg ett testflöde och prova det på fritt licensierat tal. |
 | D-002 | Hög | Pågår 2026-12-20, väntar på lyssning | Ljudtest på riktigt material enligt docs/plan.md. |
-| D-003 | Hög | Väntar på svar | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
+| D-003 | Hög | Webbtest klart 2026-12-21 (2,3 min per avsnitt på användarens Mac), väntar på användarens beslut | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
 | F-004 | Hög | Öppen | Öppna m4a, wav och mp3, visa ljudvågen per kanal och spela upp. Byggs så att fler än två kanaler kan läggas till. |
 | F-005 | Hög | Öppen | Klippa början, slut och partier inuti, med mjuka övergångar och ångra. |
 | F-006 | Hög | Öppen | Export, med mono mp3 96 kbps som förval. |

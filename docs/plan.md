@@ -148,3 +148,4 @@ Två avsnitt, i stort sett lika varandra.
 - Väntar på att användaren kör testet på sin Mac.
 - Ej testat än: hela bearbetningskedjan i webbläsaren (DeepFilterNets förberedelse och efterbehandling, nivåer, mix, mp3-export) och strömmande avkodning för att spara minne.
 - 2026-12-21, användarens Mac (9 kärnor, Brave i Claude-appen): avkodning av 34,6 min på 3,2 s, cirka 800 MB. Testet stoppades när sidan öppnades inuti Claude-appen, eftersom den inte tillåter arbetstrådar. Behöver köras som nedladdad fil.
+- 2026-12-21, användarens Mac (10 kärnor, nedladdad fil i Brave): avkodning 34,6 min på 3,1 s, cirka 800 MB. En bit på 30 s: 12 s (WPE 10,4 s, AI-modellen 1,4 s). Åtta bitar samtidigt: 14 s. Uppskattning för hela avsnittet: 2,3 min. Slutsats: webbapp är genomförbar.
