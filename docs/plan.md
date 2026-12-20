@@ -136,3 +136,6 @@ Två avsnitt, i stort sett lika varandra.
 - Åtgärd i ljudtest 4: s- och f-ljud känns igen och skyddas, diskanten dämpas högst ett par dB och mick 1 får lite mer diskant. Ekomåttet är oförändrat. Väntar på lyssning.
 - mp3 i 96 kbps ger mätbart mer fel i den högsta diskanten än 128 kbps. Båda jämförs i testet.
 - Ljudtest 5 (0:41-0:51): grötiga s-ljud sitter främst i källan (komprimerad m4a, cirka 130 kbps AAC i stereo), och diskantlyftet förstärker det. Användaren hörde ingen skillnad mellan tre diskantnivåer. Valt: mjukare diskant (hylla -3,5 dB från 6 kHz efter övrig bearbetning). Wav från inspelningen vore den verkliga lösningen.
+- Helt avsnitt 1 kört igen med klarare s-ljud och mjukare diskant (v2). Talförlust enligt taldetekteringen oförändrad, cirka 1,2 %.
+- Avsnitt 1-5 är redan publicerade och används bara som jämförelse. Appen är till för framtida avsnitt.
+- Början av avsnitten ska klippas bort (en paus före själva starten). Den hittades inte automatiskt i avsnitt 1: tal finns från 1 s med bara korta uppehåll (cirka 0:20 och 0:28). Klippningen görs därför för hand i appen (F-005).
