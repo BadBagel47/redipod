@@ -111,3 +111,13 @@ Två avsnitt, i stort sett lika varandra.
 - Åtgärd i omgång 3: där AI:n tar bort mycket av ett starkt ljud läggs ljudet före AI-steget tillbaka, och båda mickarna hålls mer öppna. Det ger appen en inbyggd kontroll för samma fel på andra ställen.
 - Två nivåer av ytterligare ekominskning under talet väntar på lyssning. Den starkare tappar upp till 1,8 % av talet på ett ställe enligt taldetekteringen.
 - Längre filter i den klassiska ekoborttagningen gav nästan ingen förbättring.
+
+## Plattformar och förval (kontrollerat 2026-12-20)
+
+- Samma fil går normalt till alla poddappar via poddvärden, så ett förval per app behövs inte.
+- Vanlig volym för poddar: -16 LUFS i stereo, -19 LUFS i mono (låter lika starkt), toppar under -1 dB.
+- Apple rekommenderar för mp3 i 44,1/48 kHz: mono 96-128 kbps, stereo 128-256 kbps. https://podcasters.apple.com/support/audio-requirements
+- Spotify anger -14 LUFS för musik och justerar volymen vid uppspelning. Ingen motsvarande officiell sida för poddar hittades.
+- YouTube rekommenderar stereo i 48 kHz för video. https://support.google.com/youtube/answer/1722171
+- Musik kräver egen behandling: ekoborttagning och AI-steg för tal kan ta bort musik som brus. Förvalet för musik måste därför hitta och skydda musikpartier.
+- Stereo betyder att musiken är i stereo. Rösterna ligger i mitten, inte en i varje öra.

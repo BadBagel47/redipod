@@ -12,7 +12,7 @@ Prioriterat för: ljudet först, eftersom det avgör om appen är värd att bygg
 - **B** – stark modell, hög nivå – Ljudtest – bygger på A – väntar på lyssning
   - D-002 – Före/efter-varianter som användaren lyssnar på och väljer mellan
 - **C** – standardmodell, hög nivå – Grundappen – bygger på B
-  - D-003, F-004, F-005, F-006, F-013 – Öppna fil, se ljudvågen, klippa, tystnad i slutet och exportera
+  - D-003, F-004, F-005, F-006, F-013, F-014 – Öppna fil, se ljudvågen, klippa, tystnad i slutet, förval och exportera
   - Fråga: Webbapp eller Mac-app? Rekommendation: webbapp, inget att installera och ljudet stannar på datorn.
 - **D** – stark modell, hög nivå – Studioljud i appen – bygger på B och C
   - F-007, F-008 – Ljudbearbetning med en knapp, reglage som hörs direkt och markerade osäkra ställen
@@ -34,6 +34,7 @@ Prioriterat för: ljudet först, eftersom det avgör om appen är värd att bygg
 | F-009 | Medel | Öppen | Spara arbetet och fortsätt senare, samt återanvända inställningar. Varna för inspelningsproblem. |
 | F-010 | Medel | Öppen | Öppen källkod: välj licens, README, licenslista för allt som ingår, CodeQL. |
 | F-013 | Medel | Öppen | Tystnad i slutet: appen hittar var tal och eventuell musik slutar, tonar ut och lägger ett valt antal sekunder tystnad. Sekunderna sparas som förval. Skräpljud efteråt (skrap på bord, andra ljud i rummet) räknas inte som innehåll och tas bort. Slutpunkten visas i ljudvågen och kan flyttas. Väntar på svar: antal sekunder (rekommendation 2) och helt tyst eller svagt rumsljud (rekommendation helt tyst efter uttoning). |
+| F-014 | Medel | Öppen | Förval: färdiga och egna. Färdiga (förslag): Tal (mono mp3 96 kbps, -19 LUFS), Tal och musik (stereo mp3 192 kbps, -16 LUFS), Video (stereo, 48 kHz, -14 LUFS), Original för vidare arbete (wav utan volymanpassning). Ett förval styr även tystnad i slutet (F-013) och om musik ska skyddas. Egna förval sparas från de aktuella inställningarna. |
 
 ## Parkerat
 
