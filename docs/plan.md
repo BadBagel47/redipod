@@ -97,3 +97,9 @@ Två avsnitt, i stort sett lika varandra.
 - Fungerade i prototypen: gradvis val av mick utan hård tystning, långsam nivåkurva per person från hela avsnittet och lätt diskanthöjning. Skillnaden mellan provställena minskade från cirka 5 till knappt 2 dB.
 - Jämnare nivåer lyfter även ekot, så nivå och ekoborttagning måste ställas in tillsammans.
 - Vid den starkaste ekoborttagningen försvann 1,5 % av talet på ett av sex ställen enligt taldetekteringen, annars högst 0,5 %.
+
+### Användarens bedömning och omgång 2
+
+- Användaren vill ha minimalt eko, men den starkaste varianten i omgång 1 skadade rösterna tydligt. Den metoden går inte vidare.
+- Omgång 2: DeepFilterNet (MIT/Apache-2.0) ensam, och samma med sänkt ljud mellan orden och mer dämpad oanvänd mick.
+- Den senare ger ungefär lika tysta pauser som den starka varianten utan att ändra röstens klang i mätningen. Högst 0,7 % av talet tappades enligt taldetekteringen. Väntar på lyssning.

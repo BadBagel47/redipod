@@ -17,7 +17,7 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 ## Nästa steg
 
 1. D-002: användaren lyssnar och väljer variant. Justera därefter och prova på fler avsnitt (fyra till finns).
-2. D-001: fler gratis ekometoder kan jämföras, t.ex. DeepFilterNet. Att köra dess färdiga program stoppades av agentmiljöns säkerhetsläge 2026-12-20, kräver användarens godkännande.
+2. D-001: DeepFilterNet provas i omgång 2 (användaren godkände nedladdningen 2026-12-20). Räcker det inte: jämför fler gratis ekometoder. Hugging Face nås inte från agentens miljö.
 3. D-003: plattform (webbapp eller Mac-app). Beslutas av användaren.
 4. Därefter bygge, se BACKLOG.md.
 
