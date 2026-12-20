@@ -51,7 +51,7 @@ Användarens beslut 2026-12-20:
 
 ## Documentation map
 
-- Designskisser (privat Design-artefakt, 2026-12-21): https://claude.ai/artifact/MqTMxcLPhFQFgGnVDSLs5x – A mörk med checklista under, B ljus med sidopanel, C reglage under och checklista till höger med översikt och zoom, start och analys. Användaren lutar åt C (2026-12-21): klipp markeras eller fälls ihop i stället för att försvinna, reglagen visar mått.
+- Designskisser (privat Design-artefakt, 2026-12-21): https://claude.ai/artifact/MqTMxcLPhFQFgGnVDSLs5x – A mörk med checklista under, B ljus med sidopanel, C reglage under och checklista till höger med översikt och zoom, start och analys. Vald riktning: C (2026-12-21). Klipp ligger kvar markerade (Show som standard, Fold som val) och reglagen visar mått. Checklistan visar även starka ställen, inte bara skratt.
 
 - [docs/plan.md](docs/plan.md): bakgrund, ljudkrav, upplägg, risker och testplan
 - [BACKLOG.md](BACKLOG.md): backlog och körförslag
