@@ -9,3 +9,5 @@ Dependencies and licences: nara_wpe (MIT), pysilero-vad (MIT), pyloudnorm (MIT),
 Second round: copy `res.pkl` to `res1.pkl`, then run `process_ai.py` and `process_dry.py` before `page.py`. They need the official DeepFilterNet program v0.5.6 (MIT or Apache-2.0) as `deep-filter` in the working folder. Do not commit the program.
 
 Third round: copy `res.pkl` to `res3.pkl`, then run `process_laugh.py` before `page.py`.
+
+Full episode: `full_episode.py e1`, `master.py e1 2`, `check.py e1`. Takes about 25 minutes and 4 GB of memory per half hour of audio.

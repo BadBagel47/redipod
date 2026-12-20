@@ -1,8 +1,19 @@
 import numpy as np, soundfile as sf, scipy.signal as s, pyloudnorm, pickle
-from scipy.ndimage import gaussian_filter1d as gf, minimum_filter1d, maximum_filter1d
+from scipy.ndimage import gaussian_filter1d as _gf, minimum_filter1d, maximum_filter1d
 from nara_wpe.wpe import wpe
 
 SR = 48000
+
+
+def gf(x, sigma, axis=-1, truncate=4.0):
+    """Gaussian smoothing, through FFT when the kernel is long."""
+    x = np.asarray(x, dtype=float)
+    if x.ndim > 1 or sigma < 60:
+        return _gf(x, sigma, axis=axis, truncate=truncate)
+    r = int(truncate * sigma + .5)
+    k = np.exp(-.5 * (np.arange(-r, r + 1) / sigma) ** 2)
+    return s.oaconvolve(np.pad(x, r, mode='symmetric'), k / k.sum(), mode='valid')
+
 BIAS = 1.5   # mic 1 is about this much hotter than mic 0
 CTX = 12     # seconds of context around each excerpt
 CLIPS = [('e1', 358, 378, 'Skrattet'), ('e1', 712, 727, 'Svagt och starkt'),

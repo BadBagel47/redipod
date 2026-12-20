@@ -22,3 +22,5 @@ experiments/**/*.html
 *.npy
 __pycache__/
 deep-filter
+*.f32
+*_next
