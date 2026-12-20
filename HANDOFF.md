@@ -33,6 +33,7 @@ Användarens beslut 2026-12-20:
 - Appen är på engelska, eftersom den kan släppas publikt (2026-12-21).
 - Eget utseende för appen, med standardfixarna från WEB.md (2026-12-21).
 - Gränssnitt (2026-12-21): en gemensam ljudvåg med färg per röst, ljust/mörkt följer datorn, rösterna kan namnges (sparas lokalt). Inspiration från befintliga program går bra, men inga kopior.
+- Plattform: webbapp, all bearbetning lokalt i webbläsaren (2026-12-21).
 - Export är oftast mono mp3, 96 kbps. Användaren hörde ingen skillnad mot 128 kbps i ljudtest 4, så 96 behålls.
 - Ljudet utgår från versionen Mindre eko i ljudtest 3 (docs/plan.md).
 - Hellre eko än konstig röst, även i skratt.
