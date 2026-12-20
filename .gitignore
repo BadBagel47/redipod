@@ -15,3 +15,9 @@
 .env.*
 node_modules/
 .DS_Store
+
+# Generated listening pages contain audio
+experiments/**/*.html
+*.pkl
+*.npy
+__pycache__/
