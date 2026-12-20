@@ -139,3 +139,11 @@ Två avsnitt, i stort sett lika varandra.
 - Helt avsnitt 1 kört igen med klarare s-ljud och mjukare diskant (v2). Talförlust enligt taldetekteringen oförändrad, cirka 1,2 %.
 - Avsnitt 1-5 är redan publicerade och används bara som jämförelse. Appen är till för framtida avsnitt.
 - Början av avsnitten ska klippas bort (en paus före själva starten). Den hittades inte automatiskt i avsnitt 1: tal finns från 1 s med bara korta uppehåll (cirka 0:20 och 0:28). Klippningen görs därför för hand i appen (F-005).
+
+## Webbtest (D-003), 2026-12-21
+
+- Testsida som kör de tunga stegen i webbläsaren: avkodning, klassisk ekoborttagning (WPE) och DeepFilterNet3 via onnxruntime-web. Allt sker lokalt, och sidan fungerar även öppnad som fil.
+- Agentens molnmiljö (2 långsamma kärnor, headless Chromium): avkodning av 31 min på 5 s, avkodat ljud cirka 720 MB i minnet. 30 s stereo: WPE 13 s, AI-modellen 2,4 s. Uppskattning för helt avsnitt: cirka 22 min på en kärna.
+- AI-modellen är snabb i webbläsaren. WPE är flaskhalsen men delas upp på alla kärnor, och koden kan optimeras.
+- Väntar på att användaren kör testet på sin Mac.
+- Ej testat än: hela bearbetningskedjan i webbläsaren (DeepFilterNets förberedelse och efterbehandling, nivåer, mix, mp3-export) och strömmande avkodning för att spara minne.
