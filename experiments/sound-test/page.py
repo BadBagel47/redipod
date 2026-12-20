@@ -32,9 +32,9 @@ button:active{transform:scale(.98)}button:disabled{opacity:.5}
 [aria-pressed=true]{border-color:var(--ac);background:#3a2f1c;font-weight:600}
 .c{display:grid;gap:8px}.c button{display:flex;justify-content:space-between;align-items:center;gap:12px;position:relative;overflow:hidden}
 .c small{color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}.bar{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--ac);transform:scaleX(0);transform-origin:left}
-</style></head><body><main><h1>Ljudtest</h1><p id="st" role="status">Laddar ljudet …</p>
+</style></head><body><main><h1>Ljudtest 2</h1><p id="st" role="status">Laddar ljudet …</p>
 <h2>Version</h2><div class="v" id="v"></div><h2>Ställe</h2><div class="c" id="c"></div></main><script>
-const A=__A__,P=__P__,N={original:"Original",niva:"Bara nivåer",naturlig:"Lite mindre eko",stark:"Mycket mindre eko"};
+const A=__A__,P=__P__,N={original:"Original",naturlig:"Lite mindre eko",ai:"AI",torr:"AI och torrare pauser"};
 const $=i=>document.getElementById(i),C=new(window.AudioContext||webkitAudioContext)(),B={},G={};let cur="original",on=-1,src=[],t0=0;
 for(const k in N){G[k]=C.createGain();G[k].gain.value=k===cur?1:0;G[k].connect(C.destination);
 const b=document.createElement("button");b.textContent=N[k];b.dataset.k=k;b.setAttribute("aria-pressed",k===cur);b.onclick=()=>{cur=k;for(const j in G)G[j].gain.setTargetAtTime(j===k?1:0,C.currentTime,.008);
@@ -47,4 +47,4 @@ async function play(i){if(i===on)return stop();stop();await C.resume();t0=C.curr
 $("st").textContent="Tryck på ett ställe och byt version medan det spelar. Tryck igen för att stoppa.";document.querySelectorAll("button").forEach(b=>b.disabled=false);window.ready=1}
 catch(e){$("st").textContent="Ljudet gick inte att ladda här. Ladda ner sidan och öppna den i webbläsaren."}})();
 </script></body></html>'''
-open('Redipod ljudtest.html', 'w').write(html.replace('__A__', json.dumps(audio)).replace('__P__', json.dumps(pos, ensure_ascii=False)))
+open('Redipod ljudtest 2.html', 'w').write(html.replace('__A__', json.dumps(audio)).replace('__P__', json.dumps(pos, ensure_ascii=False)))

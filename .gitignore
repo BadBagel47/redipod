@@ -21,3 +21,4 @@ experiments/**/*.html
 *.pkl
 *.npy
 __pycache__/
+deep-filter
