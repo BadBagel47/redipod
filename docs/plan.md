@@ -103,3 +103,11 @@ Två avsnitt, i stort sett lika varandra.
 - Användaren vill ha minimalt eko, men den starkaste varianten i omgång 1 skadade rösterna tydligt. Den metoden går inte vidare.
 - Omgång 2: DeepFilterNet (MIT/Apache-2.0) ensam, och samma med sänkt ljud mellan orden och mer dämpad oanvänd mick.
 - Den senare ger ungefär lika tysta pauser som den starka varianten utan att ändra röstens klang i mätningen. Högst 0,7 % av talet tappades enligt taldetekteringen. Väntar på lyssning.
+
+### Bedömning av omgång 2 och omgång 3
+
+- Användaren: rösterna känns bra i versionen med AI och torrare pauser. Ekot får gärna minska mer, men inte så att rösterna förstörs. Skrattet var sämst, men bättre än i användarens egna försök.
+- Orsak till skrattet: DeepFilterNet tolkade delar av det som brus och tog bort nästan allt ljud i korta ögonblick.
+- Åtgärd i omgång 3: där AI:n tar bort mycket av ett starkt ljud läggs ljudet före AI-steget tillbaka, och båda mickarna hålls mer öppna. Det ger appen en inbyggd kontroll för samma fel på andra ställen.
+- Två nivåer av ytterligare ekominskning under talet väntar på lyssning. Den starkare tappar upp till 1,8 % av talet på ett ställe enligt taldetekteringen.
+- Längre filter i den klassiska ekoborttagningen gav nästan ingen förbättring.
