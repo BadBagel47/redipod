@@ -16,9 +16,9 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 
 ## Nästa steg
 
-1. D-002: användaren lyssnar och väljer variant. Justera därefter och prova på fler avsnitt (fyra till finns).
+1. D-002: ljudversion vald. Användaren lyssnar på hela avsnitt ett, därefter provas fyra avsnitt till.
 2. D-001: DeepFilterNet provas i omgång 2 (användaren godkände nedladdningen 2026-12-20). Räcker det inte: jämför fler gratis ekometoder. Hugging Face nås inte från agentens miljö.
-3. D-003: plattform (webbapp eller Mac-app). Beslutas av användaren.
+3. D-003: prova om kedjan går att köra i webbläsare (hastighet och minne) innan plattformen beslutas av användaren.
 4. Därefter bygge, se BACKLOG.md.
 
 ## Decisions
@@ -31,6 +31,9 @@ Användarens beslut 2026-12-20:
 - Naturliga röster går före helt ekofritt ljud. Det som stör mest är röster som låter bearbetade.
 - Intro, outro och musik ingår inte i dagsläget.
 - Export är oftast mono mp3, 96 kbps.
+- Ljudet utgår från versionen Mindre eko i ljudtest 3 (docs/plan.md).
+- Hellre eko än konstig röst, även i skratt.
+- Tystnaden i slutet ska vara helt tyst. Antal sekunder är inte bestämt, 2 används tills vidare.
 
 ## One-time actions
 

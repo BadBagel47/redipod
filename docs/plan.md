@@ -121,3 +121,10 @@ Två avsnitt, i stort sett lika varandra.
 - YouTube rekommenderar stereo i 48 kHz för video. https://support.google.com/youtube/answer/1722171
 - Musik kräver egen behandling: ekoborttagning och AI-steg för tal kan ta bort musik som brus. Förvalet för musik måste därför hitta och skydda musikpartier.
 - Stereo betyder att musiken är i stereo. Rösterna ligger i mitten, inte en i varje öra.
+
+### Bedömning av omgång 3 och helt avsnitt
+
+- Användaren väljer Mindre eko. Ännu mindre eko upplevdes som skarpare. Mätningen visar inte högre volym, men något mindre bas (0,4 dB) och mörkare pauser.
+- Skrattet låter bra men har mer eko. Användaren föredrar eko framför konstig röst. Ett mellanläge med mild ekodämpning i skratt används nu. Starkare dämpning gav hack.
+- Helt avsnitt (cirka 31 minuter) kört med valda inställningar. Cirka 1,1 % av talet bedöms försvagat av taldetekteringen, längsta sammanhängande luckor cirka 0,3 s vid 11:40, 16:08 och 21:54. Väntar på lyssning.
+- Prototypen tar cirka 25 minuter och 4 GB minne per avsnitt. En webbversion behöver därför en snålare ekoborttagning. Det måste provas i webbläsare innan appen byggs (D-003).
