@@ -11,15 +11,17 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 
 ## Nuläge
 
-- 2026-12-21: Webbappen finns (F-004, F-005, F-006, F-014, delvis F-013): öppna fil, ljudvåg med färg per röst, zoom och översikt, klipp med ångra och Show/Fold, export till mp3/wav med förval. Ingen ljudbearbetning än. Ingen byggprocess: vanliga filer i index.html, css/, js/, vendor/.
-- 2026-12-21: Testat i headless Chromium med genererat ljud och med ett riktigt avsnitt på 31 min (tests/smoke.py). Inte provat på användarens dator.
-- Ljudtestets prototyp ligger på branchen claude/sound-test ([wip], ska inte mergas). Vald ljudversion: docs/plan.md.
+- 2026-12-21: Studioljudet finns i webbappen (F-007, F-008, F-013). Den tunga delen körs en gång per inspelning i workers, den lätta delen medan man lyssnar. Original/Processed med samma ljudstyrka (B), tre reglage med mått, Advanced med musikskydd, To check-lista med lokala justeringar, automatisk slutpunkt. Beskrivning och kontrollmätningar: docs/plan.md, avsnittet om ljudkedjan i webbappen.
+- 2026-12-21: Projekt sparas i webbläsaren (F-009): projektlista på startsidan, autospar, säkerhetskopia (.redipod) som öppnas som en inspelning, byt namn, ta bort med Ångra, varningar för inspelningsproblem, senaste ljudinställningar och röstnamn återanvänds. Den tunga bearbetningen körs om när ett projekt öppnas.
+- 2026-12-21: Helt avsnitt 1 kört i appen (headless Chromium, 2 workers på 2 långsamma kärnor): bearbetning 17,6 min, export 82 s. Exporten stämmer med ljudtestets v2-fil (korrelation 0,996–0,999, nivå inom 0,07 dB, samma längd). Exporten hamnade på −19,6 LUFS, nu justerad så att den landar på målet. Inte provat på användarens Mac.
+- tests/smoke.py klarar hela flödet med genererat ljud: studioljud, reglage, B, klipp, lokal justering, export mp3/wav, förval, projekt efter omladdning, säkerhetskopia, ta bort och ångra.
+- Ljudtestets prototyp ligger på branchen claude/sound-test ([wip], ska inte mergas).
 
 ## Nästa steg
 
-1. F-007, F-008: flytta ljudkedjan (WPE, DeepFilterNet via onnxruntime-web, nivåer, mix) till webbläsaren, i workers. Webbtestets kod finns på claude/sound-test under experiments/web-test.
-2. F-013: automatisk slutpunkt med taldetektering.
-3. F-009, F-010: projektlista, säkerhetskopia, licens.
+1. Användaren provar appen på sin Mac när Pages är påslaget: tid för bearbetning, minne, och om ljudet låter som v2-filen.
+2. F-010: licens för appen (väntar på användarens val), CodeQL.
+3. Finjustera To check-listan efter användarens lyssning (antal och sorter).
 
 ## Decisions
 
@@ -38,6 +40,7 @@ Användarens beslut 2026-12-20:
 - Ljudet utgår från versionen Mindre eko i ljudtest 3 (docs/plan.md).
 - Hellre eko än konstig röst, även i skratt.
 - Tystnaden i slutet ska vara helt tyst. Antal sekunder är inte bestämt, 2 används tills vidare.
+- Förval och projekt sparas i webbläsaren utan cookie-ruta (rekommendation 2026-12-21, F-009 byggd efter den; användarens svar på Q1 väntar).
 
 ## One-time actions
 
@@ -45,7 +48,7 @@ Användarens beslut 2026-12-20:
 
 - Secret scanning med push protection och Dependabot security updates: på (kontrollerat 2026-12-20).
 - Dependabot alerts: kunde inte läsas från agentens miljö 2026-12-20.
-- CodeQL default setup: inte påslaget/kontrollerat, görs när det finns kod (F-010).
+- CodeQL: arbetsflöde .github/workflows/codeql.yml tillagt 2026-12-21 (avancerad setup, mappen vendor undantagen). Resultatet inte kontrollerat än.
 
 ## Miljö
 

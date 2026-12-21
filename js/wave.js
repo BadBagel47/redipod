@@ -18,6 +18,7 @@ export class WaveView {
     this.playhead = 0;
     this.viewStart = 0;
     this.viewEnd = duration;
+    this.flags = [];
     this.readColors();
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { this.readColors(); this.draw(); });
     new ResizeObserver(() => this.draw()).observe(this.wrap);
@@ -29,7 +30,8 @@ export class WaveView {
     const cs = getComputedStyle(document.documentElement);
     const v = (n) => cs.getPropertyValue(n).trim();
     this.col = { v1: v('--voice-1'), v2: v('--voice-2'), shade: v('--shade'), accent: v('--accent'), cut: v('--cut'),
-      cutSoft: v('--cut-soft'), playhead: v('--playhead'), muted: v('--muted'), line: v('--line-strong') };
+      cutSoft: v('--cut-soft'), playhead: v('--playhead'), muted: v('--muted'), line: v('--line-strong'), adj: v('--adj'),
+      quiet: v('--flag-quiet'), loud: v('--flag-loud'), bang: v('--flag-loud'), laugh: v('--flag-laugh'), custom: v('--adj') };
   }
 
   // Axis: the source timeline, with cuts left out when folded.
@@ -170,6 +172,17 @@ export class WaveView {
         g.fillRect(a - 1, 0, 2, h); g.fillRect(b - 1, 0, 2, h);
       }
     }
+    // Local adjustments
+    for (const r of this.edits.state.adj) {
+      const a = this.timeToX(r.a), b = this.timeToX(r.b);
+      if (b < 0 || a > w) continue;
+      g.fillStyle = this.col.adj;
+      g.globalAlpha = 0.1; g.fillRect(a, 0, b - a, h);
+      g.globalAlpha = 0.9; g.fillRect(a, h - 4, b - a, 4);
+      g.globalAlpha = 0.7;
+      for (let y = 0; y < h; y += 8) { g.fillRect(a, y, 1, 4); g.fillRect(b - 1, y, 1, 4); }
+      g.globalAlpha = 1;
+    }
     // Selection
     if (this.selection) {
       const a = this.timeToX(this.selection[0]), b = this.timeToX(this.selection[1]);
@@ -221,14 +234,41 @@ export class WaveView {
         o.append(b);
       }
     }
+    for (const r of this.edits.state.adj) {
+      const a = this.timeToX(r.a), b = this.timeToX(r.b);
+      if (b < 0 || a > w) continue;
+      const chip = document.createElement('div');
+      chip.className = 'chip chip-adj';
+      chip.innerHTML = '<span class="num"></span><button type="button" class="x">×</button>';
+      chip.children[0].textContent = this.hooks.adjLabel(r);
+      chip.querySelector('button').onclick = () => this.hooks.onRemoveAdj(r.id);
+      chip.querySelector('button').setAttribute('aria-label', `Remove adjustment at ${fmtTime(r.a)}`);
+      place(chip, a, 160);
+      chip.style.top = 'auto'; chip.style.bottom = '40px';
+    }
+    for (const f of this.flags) {
+      const x = this.timeToX(f.a + 0.3);
+      if (x < -12 || x > w + 12) continue;
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'pin' + (f.done ? ' done' : '');
+      b.style.left = x + 'px';
+      b.style.background = this.col[f.kind];
+      b.textContent = f.n;
+      b.setAttribute('aria-label', `${f.label} at ${fmtTime(f.a)}, open in the list`);
+      b.onclick = () => this.hooks.onFlag(f.key);
+      o.append(b);
+    }
     if (this.selection && !this.drag) {
       const chip = document.createElement('div');
       chip.className = 'chip chip-sel';
       const len = this.selection[1] - this.selection[0];
-      chip.innerHTML = `<span class="num">${fmtTime(len, len < 60)}</span><button type="button">Cut</button>`;
-      chip.querySelector('button').onclick = () => this.hooks.onCut();
-      chip.querySelector('button').setAttribute('aria-label', 'Cut the selected part');
-      place(chip, this.timeToX(this.selection[0]), 130);
+      chip.innerHTML = `<span class="num">${fmtTime(len, len < 60)}</span><button type="button" class="alt">Adjust</button><button type="button">Cut</button>`;
+      const [adj, cut] = chip.querySelectorAll('button');
+      adj.onclick = () => this.hooks.onAdjustSelection();
+      adj.setAttribute('aria-label', 'Adjust the sound of the selected part');
+      cut.onclick = () => this.hooks.onCut();
+      cut.setAttribute('aria-label', 'Cut the selected part');
+      place(chip, this.timeToX(this.selection[0]), 200);
       chip.style.top = 'auto'; chip.style.bottom = '8px';
     }
   }
@@ -271,6 +311,12 @@ export class WaveView {
     g.fillRect((start / d) * w - 1, 0, 2, h); g.fillRect((end / d) * w - 1, 0, 2, h);
     g.fillStyle = this.col.cut;
     for (const c of this.edits.activeCuts()) g.fillRect((c.a / d) * w, 0, Math.max(3, ((c.b - c.a) / d) * w), h);
+    for (const f of this.flags) {
+      g.fillStyle = this.col[f.kind];
+      g.globalAlpha = f.done ? 0.4 : 1;
+      g.beginPath(); g.arc(((f.a + 0.3) / d) * w, 6, 4, 0, Math.PI * 2); g.fill();
+    }
+    g.globalAlpha = 1;
     g.fillStyle = this.col.playhead;
     g.fillRect((this.playhead / d) * w - 1, 0, 2, h);
     const s = this.toSource(this.viewStart), e = this.toSource(this.viewEnd);

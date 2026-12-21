@@ -13,17 +13,18 @@
 </head>
 <body>
 <header class="topbar">
-  <a class="brand" href="./" aria-label="redipod, start">
+  <a class="brand" href="./" id="brandLink" aria-label="redipod, start">
     <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2M7 8v8M11 4v16M15 7v10M19 10v4"/></svg>
     <span>redipod</span>
   </a>
   <div class="file-info" id="fileInfo" hidden>
     <span class="file-name" id="fileName"></span>
     <span class="muted num" id="fileLength"></span>
+    <span class="muted small" id="saveState"></span>
   </div>
   <div class="spacer"></div>
   <div class="top-actions" id="topActions" hidden>
-    <button class="btn btn-quiet" id="newFileBtn" type="button">Open another</button>
+    <button class="btn btn-quiet" id="newFileBtn" type="button">Projects</button>
     <button class="btn btn-field" id="presetBtn" type="button" aria-haspopup="dialog">
       <span id="presetLabel">Speech</span>
       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
@@ -38,7 +39,12 @@
     <h1>Drop a recording here</h1>
     <p>Stereo with one mic per channel works best. M4A, WAV or MP3. The sound stays on this computer.</p>
     <label class="btn btn-primary btn-lg" for="fileInput">Choose file</label>
-    <input id="fileInput" class="visually-hidden" type="file" accept="audio/*,.m4a,.wav,.mp3,.aac,.flac">
+    <input id="fileInput" class="visually-hidden" type="file" accept="audio/*,.m4a,.wav,.mp3,.aac,.flac,.redipod">
+  </section>
+  <section class="projects" id="projectsBox" aria-labelledby="projectsTitle" hidden>
+    <div class="projects-head"><h2 id="projectsTitle">Projects</h2><span class="small muted num" id="storageNote">Saved in this browser</span></div>
+    <ul class="project-list" id="projectList"></ul>
+    <p class="small muted">Projects are kept in this browser only, so clearing its site data removes them. Download a backup to keep a project safe or move it to another computer. A backup opens like a recording.</p>
   </section>
   <section class="loading" id="loadingCard" hidden aria-live="polite">
     <div class="muted" id="loadingFile"></div>
@@ -64,6 +70,8 @@
           <button class="btn btn-icon" id="zoomOut" type="button" aria-label="Zoom out"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
           <button class="btn btn-icon" id="zoomIn" type="button" aria-label="Zoom in"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
         </div>
+        <button class="btn btn-small" id="adjustSelBtn" type="button" disabled>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Adjust selection</button>
         <div class="segmented" role="group" aria-label="How cuts are shown">
           <span class="seg-label">Cuts</span>
           <button type="button" id="cutsShow" aria-pressed="true">Show</button>
@@ -88,16 +96,65 @@
         <svg class="icon icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3v14H7zM14 5h3v14h-3z"/></svg>
       </button>
       <div class="clock num"><span id="clockNow">0:00</span> <span class="muted">/ <span id="clockTotal">0:00</span></span></div>
+      <div class="segmented compare" role="group" aria-label="Listen to">
+        <button type="button" id="modeOriginal" aria-pressed="false">Original</button>
+        <button type="button" id="modeProcessed" aria-pressed="true" disabled><span id="modeProcessedText">Processed</span></button>
+      </div>
+      <span class="small muted" id="compareHint">Press <kbd>B</kbd> to switch</span>
       <div class="spacer"></div>
       <div class="tool-group">
         <button class="btn" id="setStartBtn" type="button">Set start here</button>
         <button class="btn" id="setEndBtn" type="button">Set end here</button>
       </div>
-      <p class="hint keys"><kbd>Space</kbd> play · <kbd>⌘Z</kbd> undo · <kbd>+</kbd><kbd>−</kbd> zoom</p>
+      <div class="sliders" id="sliders">
+        <label class="slider">
+          <span class="slider-head"><span>Echo reduction</span><output class="num" id="echoOut">100 %</output></span>
+          <input type="range" id="echoRange" min="0" max="100" step="1" value="100">
+          <span class="slider-scale num"><span>Off</span><span>Gentle</span><span>Full</span></span>
+          <span class="slider-help" id="echoHelp">Measured when the studio sound is ready</span>
+        </label>
+        <label class="slider">
+          <span class="slider-head"><span>Voice balance</span><output class="num" id="balOut">Even</output></span>
+          <input type="range" id="balRange" min="-6" max="6" step="0.5" value="0">
+          <span class="slider-scale num"><span id="balLo">Voice 2 louder</span><span>0 dB</span><span id="balHi">Voice 1 louder</span></span>
+          <span class="slider-help" id="balHelp">On top of the automatic levelling</span>
+        </label>
+        <label class="slider">
+          <span class="slider-head"><span>Keep original</span><output class="num" id="keepOut">0 %</output></span>
+          <input type="range" id="keepRange" min="0" max="50" step="1" value="0">
+          <span class="slider-scale num"><span>0 %</span><span>25 %</span><span>50 %</span></span>
+          <span class="slider-help">Unprocessed sound mixed in underneath</span>
+        </label>
+      </div>
+      <div class="advanced-row">
+        <button class="btn btn-small btn-quiet" id="advancedBtn" type="button" aria-expanded="false" aria-controls="advanced">Advanced</button>
+        <div class="advanced" id="advanced" hidden>
+          <label class="check"><input type="checkbox" id="musicCheck"><span><b>Protect music</b><small>Leaves long stretches without speech untouched, for intros and music beds. Not tested on real music yet.</small></span></label>
+          <button class="btn btn-small" id="resetSoundBtn" type="button">Reset sound settings</button>
+        </div>
+      </div>
+      <p class="hint keys"><kbd>Space</kbd> play · <kbd>B</kbd> original or processed · <kbd>⌘Z</kbd> undo · <kbd>+</kbd><kbd>−</kbd> zoom</p>
     </section>
   </div>
 
   <aside class="editor-side">
+    <section class="card" aria-labelledby="checkTitle" id="checkCard">
+      <div class="card-head">
+        <h2 id="checkTitle">To check</h2>
+        <span class="small muted num" id="checkLeft"></span>
+      </div>
+      <div class="proc" id="procBox" aria-live="polite">
+        <div class="proc-head"><b id="procTitle">Preparing studio sound</b><span class="small muted num" id="procLeft"></span></div>
+        <div class="bar" role="progressbar" aria-label="Studio sound progress" aria-valuemin="0" aria-valuemax="100" id="procBar"><div class="bar-fill" id="procFill"></div></div>
+        <p class="small muted" id="procNote">Runs on this computer. You can listen and cut in the meantime.</p>
+        <button class="btn btn-small" id="procRetry" type="button" hidden>Try again</button>
+      </div>
+      <div id="checkBody" hidden>
+        <p class="small muted" id="checkIntro">Places the app was unsure about. Listen, adjust if needed, and tick them off.</p>
+        <div class="kinds small" id="checkKinds"></div>
+        <ul class="checks" id="checkList"></ul>
+      </div>
+    </section>
     <section class="card" aria-labelledby="editsTitle">
       <div class="card-head">
         <h2 id="editsTitle">Edits</h2>
@@ -116,6 +173,7 @@
       <p class="small muted" id="lvlNote"></p>
       <div class="level-row"><span>Highest peak</span><b class="num" id="lvlPeak">–</b></div>
       <div class="level-row" id="lvlVoicesRow"><span>Voice difference</span><b class="num" id="lvlVoices">–</b></div>
+      <ul class="rec-notes small" id="recNotes" hidden></ul>
       <p class="small muted">Measured on the parts you keep, before export adjusts the level.</p>
     </section>
   </aside>
@@ -161,6 +219,7 @@
           </div><span class="setting-help">Fades out, then complete silence.</span></div>
         <label class="setting"><span class="setting-label">File name</span>
           <input class="field" id="fileNameInput" type="text" autocomplete="off" spellcheck="false" enterkeyhint="done"></label>
+        <p class="export-note" id="exportNote" hidden></p>
         <div class="export-summary num" id="exportSummary"></div>
         <p class="small muted">One file works for every podcast app: your podcast host sends the same file to Apple Podcasts, Spotify and the rest.</p>
         <div class="export-progress" id="exportProgress" hidden>
@@ -192,6 +251,12 @@
     </div>
   </form>
 </dialog>
+
+<div class="menu" id="projectMenu" role="menu" hidden>
+  <button type="button" role="menuitem" data-act="rename">Rename</button>
+  <button type="button" role="menuitem" data-act="backup">Download backup</button>
+  <button type="button" role="menuitem" data-act="delete" class="danger">Delete</button>
+</div>
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </body>

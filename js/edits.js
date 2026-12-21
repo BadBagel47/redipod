@@ -1,4 +1,7 @@
-// The edit list: start, end and cuts, with undo and redo. Nothing touches the audio itself.
+// The edit list: start, end, cuts, sound settings and local adjustments, with undo and redo.
+// Nothing touches the audio itself.
+
+import { DEFAULTS } from './engine/mix.js';
 
 const MIN_KEEP = 0.5;
 const MIN_CUT = 0.02;
@@ -6,7 +9,8 @@ const MIN_CUT = 0.02;
 export class Edits {
   constructor(duration) {
     this.duration = duration;
-    this.state = { start: 0, end: duration, cuts: [] };
+    this.state = { start: 0, end: duration, cuts: [], sound: { ...DEFAULTS }, adj: [] };
+    this.liveBefore = null;
     this.undoStack = [];
     this.redoStack = [];
     this.listeners = new Set();
@@ -30,10 +34,18 @@ export class Edits {
       else merged.push([c[0], c[1]]);
     }
     s.cuts = merged;
+    s.sound.echo = Math.max(0, Math.min(100, s.sound.echo));
+    s.sound.balance = Math.max(-6, Math.min(6, s.sound.balance));
+    s.sound.keep = Math.max(0, Math.min(50, s.sound.keep));
+    s.adj = s.adj
+      .map((r) => ({ ...r, a: Math.max(0, r.a), b: Math.min(d, r.b) }))
+      .filter((r) => r.b - r.a >= 0.2)
+      .sort((x, y) => x.a - y.a);
     return s;
   }
 
   commit(mutate) {
+    this.endLive();
     const before = this.snapshot();
     const next = JSON.parse(before);
     mutate(next);
@@ -47,6 +59,7 @@ export class Edits {
     return true;
   }
   undo() {
+    this.endLive();
     if (!this.undoStack.length) return false;
     this.redoStack.push(this.snapshot());
     this.state = JSON.parse(this.undoStack.pop());
@@ -61,10 +74,35 @@ export class Edits {
     return true;
   }
 
+  /** Change something continuously (a slider being dragged); one undo step when endLive() is called. */
+  live(mutate) {
+    if (!this.liveBefore) this.liveBefore = this.snapshot();
+    mutate(this.state);
+    this.normalize(this.state);
+    this.emit();
+  }
+  endLive() {
+    if (!this.liveBefore) return;
+    const before = this.liveBefore;
+    this.liveBefore = null;
+    if (before === this.snapshot()) return;
+    this.undoStack.push(before);
+    if (this.undoStack.length > 200) this.undoStack.shift();
+    this.redoStack = [];
+    this.emit();
+  }
+
   setStart(t) { return this.commit((s) => { s.start = t; }); }
   setEnd(t) { return this.commit((s) => { s.end = t; }); }
   addCut(a, b) { return this.commit((s) => { s.cuts.push([a, b]); }); }
   removeCut(i) { return this.commit((s) => { s.cuts.splice(i, 1); }); }
+  addAdj(r) {
+    const id = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    this.commit((s) => { s.adj.push({ level: 0, echo: 0, orig: 0, ...r, id }); });
+    return id;
+  }
+  removeAdj(id) { return this.commit((s) => { s.adj = s.adj.filter((r) => r.id !== id); }); }
+  resetSound() { return this.commit((s) => { s.sound = { ...DEFAULTS }; }); }
 
   /** The parts that are kept, in order. */
   segments() {

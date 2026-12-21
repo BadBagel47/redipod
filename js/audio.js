@@ -30,6 +30,10 @@ export async function analyse(buffer, onProgress) {
   const peakL = new Float32Array(bins), peakR = new Float32Array(bins), peakM = new Float32Array(bins);
   const blocks = new Float32Array(Math.ceil(n / BLOCK));
   let x1 = 0, x2 = 0, y1 = 0, y2 = 0, z1 = 0, z2 = 0, acc = 0;
+  // 50 ms level per mic after an 80 Hz high-pass, for the voice levelling
+  const D = 2400, nD = Math.ceil(n / D), d = [new Float32Array(nD), new Float32Array(nD)];
+  const hp = [0.9926225427561193, -1.9852450855122385, 0.9926225427561193, -1.9851906578962617, 0.985299513128215];
+  const hs = [[0, 0, 0, 0], [0, 0, 0, 0]], dacc = [0, 0];
   const step = BIN * 4000;
   for (let start = 0; start < n; start += step) {
     const end = Math.min(n, start + step);
@@ -46,6 +50,16 @@ export async function analyse(buffer, onProgress) {
       const z = y - 2 * y1 + y2 - K2.a[0] * z1 - K2.a[1] * z2;
       y2 = y1; y1 = y; z2 = z1; z1 = z;
       acc += z * z;
+      for (let c = 0; c < 2; c++) {
+        const s = hs[c], v = c ? r : l;
+        const o = hp[0] * v + hp[1] * s[0] + hp[2] * s[1] - hp[3] * s[2] - hp[4] * s[3];
+        s[1] = s[0]; s[0] = v; s[3] = s[2]; s[2] = o;
+        dacc[c] += o * o;
+      }
+      if ((i + 1) % D === 0 || i === n - 1) {
+        const k = (i / D) | 0, len = (i % D) + 1;
+        for (let c = 0; c < 2; c++) { d[c][k] = 10 * Math.log10(dacc[c] / len + 1e-14); dacc[c] = 0; }
+      }
       if ((i + 1) % BLOCK === 0 || i === n - 1) {
         const k = (i / BLOCK) | 0;
         blocks[k] = acc / ((i % BLOCK) + 1);
@@ -55,7 +69,11 @@ export async function analyse(buffer, onProgress) {
     onProgress?.(end / n);
     await yieldToUI();
   }
-  return { bins, peakL, peakR, peakM, blocks, stereo: buffer.numberOfChannels > 1, voiceBias: voiceBias(peakL, peakR) };
+  // Recording checks: clipping and identical channels
+  let clipped = 0, diffSum = 0, sum = 0;
+  for (let b = 0; b < bins; b++) { if (peakL[b] >= 0.999 || peakR[b] >= 0.999) clipped++; diffSum += Math.abs(peakL[b] - peakR[b]); sum += peakL[b]; }
+  const sameChannels = buffer.numberOfChannels > 1 && diffSum < 1e-4 * (sum + 1e-9);
+  return { bins, peakL, peakR, peakM, blocks, d, clipped, sameChannels, stereo: buffer.numberOfChannels > 1, voiceBias: voiceBias(peakL, peakR) };
 }
 
 /** How much louder mic 2 is than mic 1 overall, so colouring by voice is fair. */
@@ -114,59 +132,83 @@ export function voiceDifference(an, segments) {
   return Math.abs(med(s[0]) - med(s[1]));
 }
 
-/** Plays the kept parts back to back, downmixed to the centre, with short fades at each join. */
+/**
+ * Plays the kept parts back to back. Audio is rendered in short blocks just ahead of playback by
+ * `render(a, b)` (source seconds → mono Float32Array at 48 kHz), so changes are heard at once.
+ */
 export class Player {
-  constructor(buffer) {
-    this.buffer = buffer;
+  constructor(render) {
+    this.render = render;
     this.ctx = null;
     this.items = [];
     this.token = 0;
+    this.timer = 0;
   }
   ensure() {
     if (this.ctx) return;
-    this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' });
+    this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback', sampleRate: RATE });
     this.out = this.ctx.createGain();
-    this.out.channelCount = 1;
-    this.out.channelCountMode = 'explicit';
-    this.out.channelInterpretation = 'speakers';
     this.out.connect(this.ctx.destination);
   }
-  get playing() { return this.items.length > 0; }
+  get playing() { return this.token > 0 && this.active; }
   async play(from, segments, onEnd) {
     this.stop();
     this.ensure();
     if (this.ctx.state !== 'running') await this.ctx.resume();
     const token = ++this.token;
-    const fade = 0.006;
-    let when = this.ctx.currentTime + 0.05;
+    this.active = true;
+    // Plan: list of [a, b] source pieces from `from`
+    this.plan = [];
     for (const [a, b] of segments) {
       if (b <= from) continue;
-      const start = Math.max(a, from), dur = b - start;
-      if (dur < 0.01) continue;
-      const src = this.ctx.createBufferSource();
-      src.buffer = this.buffer;
-      const g = this.ctx.createGain();
-      g.gain.setValueAtTime(0, when);
-      g.gain.linearRampToValueAtTime(1, when + fade);
-      g.gain.setValueAtTime(1, when + dur - fade);
-      g.gain.linearRampToValueAtTime(0, when + dur);
-      src.connect(g).connect(this.out);
-      src.start(when, start, dur);
-      this.items.push({ src, when, from: start, dur });
-      when += dur;
+      const s = Math.max(a, from);
+      if (b - s >= 0.01) this.plan.push([s, b, s === a, true]);
     }
-    const last = this.items[this.items.length - 1];
-    if (!last) { onEnd?.(); return; }
-    last.src.onended = () => { if (token === this.token) { this.items = []; onEnd?.(); } };
+    if (this.plan.length) this.plan[0][2] = false;
+    this.cursor = 0; this.pos = this.plan[0]?.[0];
+    this.when = this.ctx.currentTime + 0.06;
+    this.onEnd = onEnd;
+    const fill = () => {
+      if (token !== this.token) return;
+      while (this.when < this.ctx.currentTime + 1.2 && this.cursor < this.plan.length) this.schedule();
+      const last = this.items[this.items.length - 1];
+      if (this.cursor >= this.plan.length && (!last || this.ctx.currentTime >= last.when + last.dur)) {
+        this.active = false; this.items = []; onEnd?.(); return;
+      }
+      this.timer = setTimeout(fill, 150);
+    };
+    fill();
+  }
+  schedule() {
+    const [a, b, fadeIn, fadeOut] = this.plan[this.cursor];
+    const s = this.pos, e = Math.min(b, s + 1);
+    const y = this.render(Math.round(s * RATE), Math.round(e * RATE));
+    const f = Math.round(0.006 * RATE);
+    if (fadeIn && s === a) for (let i = 0; i < Math.min(f, y.length); i++) y[i] *= i / f;
+    if (fadeOut && e === b) for (let i = 0; i < Math.min(f, y.length); i++) y[y.length - 1 - i] *= i / f;
+    if (y.length) {
+      const buf = this.ctx.createBuffer(1, y.length, RATE);
+      buf.copyToChannel(y, 0);
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(this.out);
+      src.start(this.when);
+      this.items.push({ src, when: this.when, from: s, dur: y.length / RATE });
+      if (this.items.length > 8) this.items.shift();
+      this.when += y.length / RATE;
+    }
+    if (e >= b) { this.cursor++; this.pos = this.plan[this.cursor]?.[0]; } else this.pos = e;
   }
   stop() {
     this.token++;
-    for (const it of this.items) { try { it.src.onended = null; it.src.stop(); } catch (e) { /* already stopped */ } }
+    this.active = false;
+    clearTimeout(this.timer);
+    for (const it of this.items) { try { it.src.stop(); } catch (e) { /* already stopped */ } }
     this.items = [];
   }
   /** Current position in the recording (seconds), or null when not playing. */
   position() {
-    if (!this.items.length) return null;
+    if (!this.active || !this.items.length) return null;
     const t = this.ctx.currentTime;
     for (const it of this.items) {
       if (t < it.when) return it.from;
@@ -178,42 +220,43 @@ export class Player {
 }
 
 /**
- * Renders the kept parts into one mono track with short fades at the joins,
- * a fade-out at the end, level adjustment and a peak limiter at −1 dBFS.
+ * Renders the kept parts into one mono track with `render(a, b)` (sample indices), with short
+ * fades at the joins. No level change yet.
  */
-export async function renderMono(buffer, segments, gainDb, onProgress) {
-  const L = buffer.getChannelData(0);
-  const R = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : L;
+export async function renderTrack(render, segments, onProgress) {
   const parts = segments.map(([a, b]) => [Math.round(a * RATE), Math.round(b * RATE)]).filter(([a, b]) => b > a);
   const total = parts.reduce((s, [a, b]) => s + b - a, 0);
   const out = new Float32Array(total);
-  const g = Math.pow(10, gainDb / 20);
-  const fade = Math.round(0.006 * RATE);
-  let o = 0;
+  const fade = Math.round(0.006 * RATE), STEP = RATE * 20;
+  let o = 0, done = 0;
   for (const [a, b] of parts) {
-    const len = b - a;
-    for (let s = 0; s < len; s += RATE * 30) {
-      for (let i = s, e = Math.min(len, s + RATE * 30); i < e; i++) {
-        let v = (L[a + i] + R[a + i]) * 0.5 * g;
-        if (i < fade) v *= i / fade;
-        else if (len - i < fade) v *= (len - i) / fade;
-        out[o + i] = v;
-      }
-      onProgress?.(0.5 * (o + s) / total);
+    for (let s = a; s < b; s += STEP) {
+      const e = Math.min(b, s + STEP);
+      out.set(render(s, e), o + (s - a));
+      done += e - s;
+      onProgress?.(done / total);
       await yieldToUI();
     }
+    const len = b - a;
+    if (o > 0) for (let i = 0; i < Math.min(fade, len); i++) out[o + i] *= i / fade;
+    if (b < Math.round(segments[segments.length - 1][1] * RATE)) for (let i = 0; i < Math.min(fade, len); i++) out[o + len - 1 - i] *= i / fade;
     o += len;
   }
-  // Ending: fade out over the last 0.3 s.
-  const tail = Math.min(total, Math.round(0.3 * RATE));
-  for (let i = 0; i < tail; i++) out[total - tail + i] *= 0.5 + 0.5 * Math.cos(Math.PI * i / tail);
+  return out;
+}
+
+/** Level change, fade-out over the last `fadeSec` seconds and a peak limiter at −1 dBFS. */
+export function finishTrack(out, gainDb, fadeSec = 0.6) {
+  const g = Math.pow(10, gainDb / 20);
+  for (let i = 0; i < out.length; i++) out[i] *= g;
+  const tail = Math.min(out.length, Math.round(fadeSec * RATE));
+  if (tail > 0) for (let i = 0; i < tail; i++) out[out.length - tail + i] *= 0.5 + 0.5 * Math.cos(Math.PI * i / tail);
   limit(out, Math.pow(10, -1 / 20));
-  onProgress?.(0.6);
   return out;
 }
 
 /** Look-ahead peak limiter working on 1 ms blocks. */
-function limit(x, ceiling) {
+export function limit(x, ceiling) {
   const B = 48, n = Math.ceil(x.length / B);
   const need = new Float32Array(n);
   for (let k = 0; k < n; k++) {

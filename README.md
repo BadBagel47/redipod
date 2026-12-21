@@ -1,31 +1,42 @@
 # redipod
 
-Trim, tidy and export podcast recordings in the browser. Made for two people recorded on clip-on mics, one mic per stereo channel.
+Clean up, trim and export podcast recordings in the browser. Made for two people on clip-on mics, one mic per stereo channel, but any stereo or mono speech recording works.
 
 **Open the app:** https://badbagel47.github.io/redipod/
 
 Everything happens on your own computer. The recording is never uploaded.
 
-## What it does today
+## What it does
 
-- Opens M4A, WAV and MP3 files and draws the waveform, coloured by who is speaking.
-- Zoom in, and jump around the episode with the overview strip.
-- Trim the start and end by dragging the amber edges, or with *Set start here* / *Set end here*.
-- Cut parts out by selecting and pressing Delete. Cuts stay visible (or folded) and can be restored at any time. Undo and redo for everything.
-- Exports MP3 or WAV with presets (mono MP3 at 96 kbps by default), loudness set to a podcast level, a short fade-out and a chosen number of seconds of silence at the end.
-- Save your own presets, and delete them again.
-
-Studio sound (echo reduction, levelling per voice) is being built next. See [BACKLOG.md](BACKLOG.md).
+- **Studio sound.** Less room echo, both voices at the same level, quiet phrases lifted and loud ones eased, clearer speech and softer treble. It is prepared once per recording (a few minutes for a 30-minute episode, depending on the computer). After that every control plays back right away, with no re-export to hear a change.
+- **Compare.** Switch between Original and Processed at the same loudness (press B).
+- **A few controls with real numbers.** Echo reduction, voice balance and how much of the original sound to keep, each showing what it measures.
+- **To check.** The app marks places it was unsure about: quiet speech that may have been weakened, loud passages, sudden bangs and laughter. Listen, adjust just that place, and tick it off. Any selection can be adjusted the same way.
+- **Edit.** Trim the start and end, cut parts out, undo and redo everything. The end is set automatically where speech stops.
+- **Export.** MP3 or WAV with presets (mono MP3 at 96 kbps by default), loudness set to a podcast level, a fade-out and a chosen number of seconds of silence at the end.
+- **Projects.** Work is saved in the browser as you go, so you can come back later. Download a backup file to keep a project safe or move it to another computer.
 
 ## Keyboard
 
 | Key | Action |
 |---|---|
 | Space | Play / pause |
+| B | Switch between original and processed sound |
 | Delete | Cut the selection |
 | Ctrl/⌘ + Z, Shift + Ctrl/⌘ + Z | Undo, redo |
 | + / − | Zoom |
 | Ctrl/⌘ + scroll | Zoom around the pointer |
+
+## How the sound is made
+
+1. **Dereverberation** with weighted prediction error (WPE) on both mics together.
+2. **DeepFilterNet3** removes noise and more of the echo, with its strength limited to 24 dB.
+3. **Protection.** Where the model would remove much of a loud sound (usually laughter), the gentler version is kept instead. S and f sounds are protected from losing their treble.
+4. **Gentle late-echo suppression**, never below a floor.
+5. **Mixing.** Speech detection (Silero VAD) and the level of each mic decide who is speaking; each voice gets a slow gain curve from the whole episode, and the active mic is favoured to reduce the other mic's spill. Then EQ per voice, light compression, a dip in the pauses between words and softer treble.
+6. **Export** measures loudness (ITU-R BS.1770) and limits peaks at −1 dBFS.
+
+Steps 1–4 run once in background workers. Step 5 runs while you listen, so the controls act at once.
 
 ## Development
 
@@ -33,6 +44,15 @@ No build step. Serve the folder with any static web server, for example `python3
 
 Test: `python3 tests/smoke.py [recording]` (needs Playwright with Chromium, numpy, soundfile and ffmpeg). Without an argument it generates a test recording.
 
-## Third-party code
+## Third-party code and models
 
-- [lamejs](https://github.com/zhuker/lamejs) 1.2.1, MP3 encoding – LGPL-3.0, see `vendor/lame.LICENSE`. It is loaded as a separate, unmodified file.
+Everything is free to use, including commercially, and may be redistributed. Details and licence texts are in [vendor/README.md](vendor/README.md).
+
+| What | Licence |
+|---|---|
+| [lamejs](https://github.com/zhuker/lamejs) 1.2.1, MP3 encoding | LGPL-3.0, loaded as a separate, unmodified file |
+| [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) 1.31.1, runs the models | MIT |
+| [DeepFilterNet3](https://github.com/Rikorose/DeepFilterNet) models | MIT or Apache-2.0 |
+| [Silero VAD](https://github.com/snakers4/silero-vad) model | MIT |
+
+The dereverberation follows [nara_wpe](https://github.com/fgnt/nara_wpe) (MIT), written anew in JavaScript.

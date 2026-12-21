@@ -1,15 +1,21 @@
-import { RATE, decodeFile, analyse, loudness, peakDb, voiceDifference, Player, renderMono, encodeWav, encodeMp3 } from './audio.js';
+import { RATE, decodeFile, analyse, loudness, peakDb, Player, renderTrack, finishTrack, limit, encodeWav, encodeMp3 } from './audio.js';
 import { Edits, fmtTime } from './edits.js';
 import { WaveView } from './wave.js';
 import * as presets from './presets.js';
+import { renderRange } from './engine/mix.js';
+import { processAll, speechEnd } from './engine/processing.js';
+import { findFlags, KIND_LABEL, KIND_HELP } from './engine/flags.js';
+import { measure, kBlocks, lufsOf } from './engine/measure.js';
+import * as store from './projects.js';
 
 const $ = (id) => document.getElementById(id);
 const nb = (s) => String(s).replace(/ /g, '\u00a0');
 const minus = (n) => String(n).replace('-', '\u2212');
 
 const app = {
-  file: null, buffer: null, an: null, edits: null, view: null, player: null,
+  file: null, snd: null, an: null, edits: null, view: null, player: null, duration: 0,
   playhead: 0, voices: ['Voice 1', 'Voice 2'], presetId: presets.lastPresetId(), exporting: false,
+  project: null, mode: 'processed', proc: { state: 'idle' }, flags: [], checked: new Set(), openKey: null, meas: null, abort: null,
 };
 
 // ------------------------------------------------------------------ helpers
@@ -51,19 +57,42 @@ function stepState(step, state) {
 }
 
 // ------------------------------------------------------------------ loading
+const DEFAULTS_KEY = 'redipod.defaults.v1';
+function lastDefaults() {
+  try { return JSON.parse(localStorage.getItem(DEFAULTS_KEY)) || {}; } catch (e) { return {}; }
+}
+
 async function openFile(file) {
   if (!file) return;
-  if (app.buffer && app.edits.undoStack.length) {
-    const ok = await ask({ title: 'Open another recording?', text: 'Your edits to this one will be lost.', ok: 'Open' });
-    if (!ok) return;
+  if (await store.isBackup(file)) {
+    try {
+      const p = await store.importBackup(file);
+      toast(`Backup opened as ${p.name}`);
+      return openProject(p);
+    } catch (err) {
+      console.error(err);
+      toast('This backup could not be read');
+      return;
+    }
   }
-  stopPlayback();
+  await load(file, null);
+}
+
+async function openProject(p) {
+  const file = await store.loadFile(p.id);
+  if (!file) { toast('The recording for this project is missing'); return; }
+  await load(new File([file], p.fileName, { type: p.fileType || file.type }), p);
+}
+
+async function load(file, project) {
+  await leaveEditor();
   showStart();
   $('dropZone').hidden = true;
+  $('projectsBox').hidden = true;
   $('loadingCard').hidden = false;
   $('loadingError').hidden = true;
   $('loadingBack').hidden = true;
-  $('loadingFile').textContent = file.name;
+  $('loadingFile').textContent = project ? project.name : file.name;
   for (const s of ['read', 'draw', 'measure']) stepState(s, '');
   const bar = $('loadingBar'), fill = $('loadingFill');
   try {
@@ -79,7 +108,10 @@ async function openFile(file) {
       if (p > 0.5) { stepState('draw', 'done'); stepState('measure', 'active'); }
     });
     stepState('measure', 'done');
-    startEditor(file, buffer, an);
+    if (!project) {
+      try { project = await store.createProject(file, { duration: buffer.duration }); } catch (e) { console.warn('Not saved', e); }
+    }
+    startEditor(file, toSound(buffer), an, project);
   } catch (err) {
     bar.classList.remove('indeterminate');
     $('loadingError').textContent = 'This file could not be read. Try an M4A, WAV or MP3 file.';
@@ -89,20 +121,170 @@ async function openFile(file) {
   }
 }
 
+/** Save and stop everything before going back to the start page or opening something else. */
+async function leaveEditor() {
+  stopPlayback();
+  app.abort?.abort();
+  await saveNow();
+}
+
+async function goHome() {
+  await leaveEditor();
+  app.snd = null; app.project = null;
+  showStart();
+}
+
+// ------------------------------------------------------------------ saving
+let saveTimer = 0, savePending = false;
+function scheduleSave() {
+  if (!app.project) return;
+  savePending = true;
+  $('saveState').textContent = '';
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveNow, 800);
+}
+async function saveNow() {
+  clearTimeout(saveTimer);
+  if (!app.project || !savePending || !app.edits) return;
+  savePending = false;
+  const e = app.edits;
+  Object.assign(app.project, {
+    state: JSON.parse(e.snapshot()), voices: [...app.voices], checked: [...app.checked],
+    kept: e.keptDuration(), flagsTotal: app.flags.length || app.project.flagsTotal || 0,
+    checkedCount: app.flags.filter((f) => app.checked.has(f.key)).length,
+  });
+  try {
+    await store.saveProject(app.project);
+    $('saveState').textContent = '· Saved';
+    localStorage.setItem(DEFAULTS_KEY, JSON.stringify({ sound: e.state.sound, voices: app.voices }));
+  } catch (err) {
+    console.error(err);
+    savePending = true;
+    $('saveState').textContent = '· Not saved';
+  }
+}
+
+// ------------------------------------------------------------------ start page
+function when(ts) {
+  const d = new Date(ts), now = new Date();
+  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (d.toDateString() === now.toDateString()) return `today ${time}`;
+  return d.toLocaleDateString([], { day: 'numeric', month: 'short' });
+}
+
+async function renderProjects() {
+  const list = await store.listProjects();
+  $('projectsBox').hidden = !list.length || !$('loadingCard').hidden;
+  const ul = $('projectList');
+  ul.replaceChildren(...list.map((p) => {
+    const li = document.createElement('li');
+    li.innerHTML = '<span class="what"><b></b><small class="num"></small></span><span class="tag"></span>';
+    li.querySelector('b').textContent = p.name;
+    li.querySelector('small').textContent = nb(`Edited ${when(p.updated)} · ${fmtTime(p.kept ?? p.duration ?? 0)}`);
+    const tag = li.querySelector('.tag');
+    if (p.exported) { tag.textContent = 'Exported'; tag.classList.add('ok'); }
+    else if (p.flagsTotal) { tag.textContent = `${p.checkedCount || 0} of ${p.flagsTotal} checked`; tag.classList.add('todo'); }
+    else tag.textContent = p.state ? 'Edited' : 'New';
+    const open = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn-small', textContent: 'Open' });
+    open.setAttribute('aria-label', `Open ${p.name}`);
+    open.onclick = () => openProject(p);
+    const more = document.createElement('button');
+    more.type = 'button'; more.className = 'btn btn-icon btn-quiet';
+    more.setAttribute('aria-label', `More for ${p.name}`); more.setAttribute('aria-haspopup', 'menu');
+    more.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg>';
+    more.onclick = (e) => { e.stopPropagation(); openMenu(more, p); };
+    li.append(open, more);
+    return li;
+  }));
+  const info = await store.storageInfo();
+  $('storageNote').textContent = info && info.used > 0 ? nb(`Saved in this browser · ${Math.round(info.used / 1e6)} MB`) : 'Saved in this browser';
+}
+
+function openMenu(anchor, p) {
+  const m = $('projectMenu');
+  m.hidden = false;
+  const r = anchor.getBoundingClientRect();
+  m.style.top = Math.min(window.innerHeight - m.offsetHeight - 8, r.bottom + 6) + 'px';
+  m.style.left = Math.max(8, r.right - m.offsetWidth) + 'px';
+  m.querySelector('button').focus();
+  const close = () => { m.hidden = true; document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', esc, true); };
+  const outside = (e) => { if (!m.contains(e.target)) close(); };
+  const esc = (e) => { if (e.key === 'Escape') { close(); anchor.focus(); } };
+  document.addEventListener('pointerdown', outside, true);
+  document.addEventListener('keydown', esc, true);
+  m.onclick = async (e) => {
+    const act = e.target.closest('button')?.dataset.act;
+    if (!act) return;
+    close();
+    if (act === 'rename') {
+      const name = await ask({ title: 'Rename project', value: p.name, ok: 'Save' });
+      if (name) { p.name = name.slice(0, 80); await store.saveProject(p); renderProjects(); }
+    } else if (act === 'backup') {
+      try { download(await store.backupBlob(p), `${safeName(p.name)}.redipod`); } catch (err) { toast('The backup could not be made'); }
+    } else if (act === 'delete') {
+      const file = await store.loadFile(p.id);
+      await store.deleteProject(p.id);
+      renderProjects();
+      toast(`${p.name} deleted`, { label: 'Undo', run: async () => { await store.restoreProject(p, file); renderProjects(); } });
+    }
+  };
+}
+
+const safeName = (s) => s.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'episode';
+function download(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+/** Keep the recording as 16-bit stems to save memory; the processed versions are added later. */
+function toSound(buffer) {
+  const n = buffer.length, L = buffer.getChannelData(0), R = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : L;
+  let peak = 1e-6;
+  for (let i = 0; i < n; i++) { const a = Math.abs(L[i]), b = Math.abs(R[i]); if (a > peak) peak = a; if (b > peak) peak = b; }
+  const sx = peak / 32000, inv = 1 / sx;
+  const x = [new Int16Array(n), new Int16Array(n)];
+  for (let i = 0; i < n; i++) { x[0][i] = Math.round(L[i] * inv); x[1][i] = Math.round(R[i] * inv); }
+  return { length: n, duration: n / RATE, x, scale: { x: sx, z: sx * 1.25 }, ready: false };
+}
+
 function showStart() {
   $('editorView').hidden = true;
   $('startView').hidden = false;
+  $('loadingCard').hidden = true;
+  $('dropZone').hidden = false;
+  renderProjects();
   $('fileInfo').hidden = true;
   $('topActions').hidden = true;
 }
 
-function startEditor(file, buffer, an) {
+function startEditor(file, snd, an, project) {
+  app.abort?.abort();
+  app.project = project;
   app.file = file;
-  app.buffer = buffer;
+  app.snd = snd;
+  app.duration = snd.duration;
   app.an = an;
   app.playhead = 0;
-  app.player = new Player(buffer);
-  app.edits = new Edits(buffer.duration);
+  app.flags = []; app.checked = new Set(); app.openKey = null; app.meas = null; app.measOrig = null;
+  app.mode = 'processed';
+  if (app.player) app.player.stop();
+  app.player = new Player(renderForPlayback);
+  app.edits = new Edits(snd.duration);
+  const def = lastDefaults();
+  if (project?.state) {
+    app.edits.state = app.edits.normalize({ ...app.edits.state, ...JSON.parse(JSON.stringify(project.state)) });
+    app.voices = project.voices || ['Voice 1', 'Voice 2'];
+    app.checked = new Set(project.checked || []);
+  } else {
+    if (def.sound) app.edits.state.sound = { ...app.edits.state.sound, ...def.sound };
+    app.voices = def.voices || ['Voice 1', 'Voice 2'];
+  }
+  $('saveState').textContent = project ? '· Saved' : '';
   app.edits.on(onEditsChanged);
   $('startView').hidden = true;
   $('loadingCard').hidden = true;
@@ -110,27 +292,368 @@ function startEditor(file, buffer, an) {
   $('editorView').hidden = false;
   $('fileInfo').hidden = false;
   $('topActions').hidden = false;
-  $('fileName').textContent = file.name;
+  $('fileName').textContent = project?.name || file.name;
   $('fileInput').value = '';
   renderLegend();
   if (!app.view) {
     app.view = new WaveView({
       wrap: $('waveWrap'), canvas: $('waveCanvas'), overlay: $('waveOverlay'), ruler: $('ruler'),
       overviewWrap: $('overviewWrap'), overview: $('overviewCanvas'), overviewBox: $('overviewBox'),
-    }, an, app.edits, buffer.duration, {
+    }, an, app.edits, snd.duration, {
       onSeek: seek,
       onTrim: (which, t) => (which === 'start' ? app.edits.setStart(t) : app.edits.setEnd(t)),
       onCut: cutSelection,
       onRestoreCut: restoreCut,
       onUnfold: (t) => { setFold(false); app.view.centerOn(t); },
-      onSelection: () => {},
+      onSelection: (sel) => { $('adjustSelBtn').disabled = !sel || !app.snd.ready; },
+      onFlag: (key) => { openCheck(key, true); },
+      onRemoveAdj: (id) => { app.edits.removeAdj(id); toast('Adjustment removed', { label: 'Undo', run: undo }); },
+      onAdjustSelection: adjustSelection,
+      adjLabel,
     });
   } else {
-    Object.assign(app.view, { an, edits: app.edits, duration: buffer.duration, selection: null, fold: false, viewStart: 0, viewEnd: buffer.duration });
+    Object.assign(app.view, { an, edits: app.edits, duration: snd.duration, selection: null, fold: false, viewStart: 0, viewEnd: snd.duration, flags: [] });
   }
   setFold(false);
+  syncSound();
+  renderChecks();
   onEditsChanged();
   $('playBtn').focus();
+  startProcessing();
+}
+
+// ------------------------------------------------------------------ studio sound
+async function startProcessing() {
+  const snd = app.snd, ctl = new AbortController();
+  app.abort = ctl;
+  app.proc = { state: 'running', frac: 0, left: null };
+  renderProc();
+  try {
+    await processAll(snd, app.an.d, (frac, left) => {
+      if (app.snd !== snd) return;
+      app.proc = { state: 'running', frac, left };
+      renderProc();
+    }, ctl.signal);
+    if (app.snd !== snd) return;
+    app.proc = { state: 'done' };
+    app.flags = findFlags(app.an, snd.grids);
+    app.view.flags = flagViews();
+    autoEnd();
+    renderProc();
+    renderChecks();
+    syncSound();
+    remeasure(true);
+    savePending = true; scheduleSave();
+    if (app.player.playing && app.mode === 'processed') playFrom(currentTime());
+  } catch (err) {
+    if (err.name === 'AbortError' || app.snd !== snd) return;
+    console.error(err);
+    app.proc = { state: 'error', message: String(err.message || err) };
+    renderProc();
+  }
+}
+
+function renderProc() {
+  const p = app.proc, box = $('procBox');
+  box.hidden = p.state === 'done';
+  $('checkBody').hidden = p.state !== 'done';
+  $('procRetry').hidden = p.state !== 'error';
+  $('procBar').hidden = p.state === 'error';
+  if (p.state === 'running') {
+    const pc = Math.round(p.frac * 100);
+    $('procTitle').textContent = 'Preparing studio sound';
+    $('procFill').style.width = Math.max(2, pc) + '%';
+    $('procBar').setAttribute('aria-valuenow', pc);
+    $('procLeft').textContent = p.left == null ? nb(`${pc} %`) : nb(`${pc} % · about ${p.left < 90 ? Math.max(1, Math.round(p.left / 10) * 10) + ' s' : Math.round(p.left / 60) + ' min'} left`);
+    $('procNote').textContent = 'Runs on this computer. You can listen and cut in the meantime.';
+    $('modeProcessedText').textContent = nb(`Processed ${pc} %`);
+  } else if (p.state === 'error') {
+    $('procTitle').textContent = 'Studio sound stopped';
+    $('procLeft').textContent = '';
+    $('procNote').textContent = 'Something went wrong while preparing the sound. Your edits are safe.';
+    $('modeProcessedText').textContent = 'Processed';
+  } else {
+    $('modeProcessedText').textContent = 'Processed';
+  }
+  const ready = app.snd?.ready;
+  $('modeProcessed').disabled = !ready;
+  for (const id of ['echoRange', 'balRange', 'keepRange', 'musicCheck', 'resetSoundBtn']) $(id).disabled = !ready;
+  $('adjustSelBtn').disabled = !ready || !app.view?.selection;
+  setMode(app.mode, false);
+}
+
+function effectiveMode() { return app.snd?.ready ? app.mode : 'original'; }
+
+/** F-013: end where speech stops, if the end has not been set by hand. */
+function autoEnd() {
+  const g = app.snd.grids, e = app.edits;
+  if (e.state.end < app.duration - 0.01) return;
+  let t = speechEnd(g.vadIn);
+  if (t == null) return;
+  if (e.state.sound.music) {
+    for (let k = g.music.length - 1; k > 0; k--) if (g.music[k] > 0.5) { t = Math.max(t, (k + 1) * 0.01); break; }
+  }
+  t += 0.6;
+  if (t > app.duration - 1) return;
+  e.setEnd(t);
+  toast(nb(`End set where speech stops, ${fmtTime(t)}`), { label: 'Undo', run: undo });
+}
+
+// ------------------------------------------------------------------ sound settings
+/** app.mode is the listener's choice; until the studio sound is ready, the original plays. */
+function setMode(mode, replay = true) {
+  const before = effectiveMode();
+  app.mode = mode;
+  const now = effectiveMode();
+  $('modeOriginal').setAttribute('aria-pressed', String(now === 'original'));
+  $('modeProcessed').setAttribute('aria-pressed', String(now === 'processed'));
+  const changed = before !== now;
+  $('compareHint').hidden = !app.snd?.ready;
+  if (changed && replay && app.player?.playing) playFrom(currentTime());
+}
+
+function syncSound() {
+  const s = app.edits.state.sound;
+  $('echoRange').value = s.echo;
+  $('echoOut').textContent = nb(`${s.echo} %`);
+  $('balRange').value = s.balance;
+  const [v1, v2] = app.voices;
+  $('balOut').textContent = s.balance === 0 ? 'Even' : nb(s.balance > 0 ? `${v1} +${s.balance} dB` : `${v2} +${-s.balance} dB`);
+  $('balLo').textContent = `${v2} louder`; $('balHi').textContent = `${v1} louder`;
+  $('keepRange').value = s.keep;
+  $('keepOut').textContent = nb(`${s.keep} %`);
+  $('musicCheck').checked = !!s.music;
+  const m = app.meas;
+  if (!app.snd?.ready) $('echoHelp').textContent = 'Measured when the studio sound is ready';
+  else if (m?.echoDb != null) $('echoHelp').textContent = s.echo === 0 ? 'Room sound as recorded' : `About ${nb(Math.round(m.echoDb) + ' dB')} less room sound in pauses`;
+  if (m?.voiceDiff != null) {
+    const d = m.voiceDiff, a = Math.abs(d);
+    $('balHelp').textContent = a < 0.5 ? 'The voices end up equally loud' : `${d > 0 ? v1 : v2} ends up ${nb(a.toFixed(1) + ' dB')} louder`;
+  } else $('balHelp').textContent = 'On top of the automatic levelling';
+}
+
+let measureTimer = 0, measureRun = 0;
+function remeasure(now = false) {
+  clearTimeout(measureTimer);
+  if (!app.snd?.ready) return;
+  measureTimer = setTimeout(async () => {
+    const run = ++measureRun, snd = app.snd, stale = () => run !== measureRun || app.snd !== snd;
+    const segs = app.edits.segments(), st = JSON.parse(app.edits.snapshot());
+    const m = await measure(snd, st.sound, st.adj, segs, 'processed', stale);
+    if (!m || stale()) return;
+    app.meas = m;
+    if (!app.measOrig) app.measOrig = await measure(snd, st.sound, [], segs, 'original', stale);
+    if (stale()) return;
+    syncSound();
+    renderLevels(app.edits.segments());
+  }, now ? 0 : 400);
+}
+
+function listenGain(mode) {
+  const p = presets.findPreset(app.presetId), target = p.lufs ?? -19;
+  if (mode === 'processed') return target - (app.meas?.lufs ?? -1);
+  const l = loudness(app.an.blocks, app.edits.segments());
+  return l == null ? 0 : target - l;
+}
+
+function renderForPlayback(a, b) {
+  const st = app.edits.state, mode = effectiveMode();
+  const y = renderRange(app.snd, a, b, st.sound, st.adj, mode);
+  const g = Math.pow(10, listenGain(mode) / 20);
+  for (let i = 0; i < y.length; i++) y[i] *= g;
+  limit(y, 0.98);
+  return y;
+}
+
+function bindSliders() {
+  const live = (key, el, parse = Number) => {
+    el.addEventListener('input', () => app.edits.live((s) => { s.sound[key] = parse(el.value); }));
+    el.addEventListener('change', () => app.edits.endLive());
+  };
+  live('echo', $('echoRange'));
+  live('balance', $('balRange'));
+  live('keep', $('keepRange'));
+  $('musicCheck').addEventListener('change', (e) => app.edits.commit((s) => { s.sound.music = e.target.checked; }));
+  $('resetSoundBtn').addEventListener('click', () => { if (app.edits.resetSound()) toast('Sound settings reset', { label: 'Undo', run: undo }); });
+  $('advancedBtn').addEventListener('click', () => {
+    const open = $('advanced').hidden;
+    $('advanced').hidden = !open;
+    $('advancedBtn').setAttribute('aria-expanded', String(open));
+  });
+  $('modeOriginal').addEventListener('click', () => setMode('original'));
+  $('modeProcessed').addEventListener('click', () => setMode('processed'));
+  $('procRetry').addEventListener('click', startProcessing);
+  $('adjustSelBtn').addEventListener('click', adjustSelection);
+}
+
+// ------------------------------------------------------------------ checklist and local adjustments
+const CTRL = {
+  lift: { key: 'level', name: 'Lift', min: 0, max: 6, step: 0.5, fmt: (v) => (v === 0 ? 'None' : `+${v} dB`), lo: '0 dB', hi: '+6 dB' },
+  level: { key: 'level', name: 'Level here', min: -6, max: 6, step: 0.5, fmt: (v) => (v === 0 ? 'As rest' : `${v > 0 ? '+' : '−'}${Math.abs(v)} dB`), lo: 'Quieter', hi: 'Louder' },
+  echo: { key: 'echo', name: 'Echo reduction here', min: -50, max: 50, step: 5, fmt: (v) => (v === 0 ? 'As rest' : `${v > 0 ? '+' : '−'}${Math.abs(v)} %`), lo: 'Less', hi: 'More' },
+  orig: { key: 'orig', name: 'Original here', min: 0, max: 60, step: 5, fmt: (v) => `${v} %`, lo: '0 %', hi: '60 %' },
+};
+const KIND_CTRLS = { quiet: ['lift', 'echo', 'orig'], laugh: ['echo', 'orig'], loud: ['level', 'echo'], bang: ['level', 'orig'], custom: ['level', 'echo', 'orig'] };
+
+function adjLabel(r) {
+  const parts = [];
+  if (r.level) parts.push(`${r.level > 0 ? '+' : '−'}${Math.abs(r.level)} dB`);
+  if (r.echo) parts.push(`echo ${r.echo > 0 ? '+' : '−'}${Math.abs(r.echo)} %`);
+  if (r.orig) parts.push(`original ${r.orig} %`);
+  return parts.length ? parts.join(' · ') : 'No change';
+}
+
+/** Flags from the analysis plus the user's own adjusted selections, by time. */
+function checkItems() {
+  const adj = app.edits.state.adj;
+  const items = app.flags.map((f) => ({ ...f, label: KIND_LABEL[f.kind], help: KIND_HELP[f.kind], adj: adj.find((r) => r.key === f.key) }));
+  for (const r of adj) if (!r.key || r.key.startsWith('sel-')) items.push({ kind: 'custom', key: r.key || r.id, a: r.a, b: r.b, label: 'Your selection', help: `${fmtTime(r.b - r.a, true)} long`, adj: r });
+  items.sort((p, q) => p.a - q.a);
+  return items;
+}
+
+function flagViews() {
+  return app.flags.map((f) => ({ ...f, label: KIND_LABEL[f.kind], done: app.checked.has(f.key) }));
+}
+
+function renderChecks() {
+  const list = $('checkList');
+  if (!app.snd?.ready) { list.replaceChildren(); $('checkLeft').textContent = ''; return; }
+  const items = checkItems();
+  const flagsLeft = app.flags.filter((f) => !app.checked.has(f.key)).length;
+  $('checkLeft').textContent = app.flags.length ? nb(`${flagsLeft} of ${app.flags.length} left`) : '';
+  $('checkIntro').textContent = app.flags.length ? 'Places the app was unsure about. Listen, adjust if needed, and tick them off.' : 'Nothing stood out. Select a part of the waveform to adjust it.';
+  const kinds = [...new Set(app.flags.map((f) => f.kind))];
+  $('checkKinds').replaceChildren(...kinds.map((k) => {
+    const s = document.createElement('span');
+    s.innerHTML = `<i style="background:var(--flag-${k === 'bang' ? 'loud' : k})"></i>`;
+    s.append(KIND_LABEL[k]);
+    return s;
+  }));
+  $('checkKinds').hidden = !kinds.length;
+  const focused = document.activeElement?.dataset?.focusKey;
+  list.replaceChildren(...items.map((it) => checkRow(it)));
+  if (focused) list.querySelector(`[data-focus-key="${CSS.escape(focused)}"]`)?.focus();
+  if (app.view) { app.view.flags = flagViews(); app.view.draw(); }
+}
+
+function iconBtn(cls, label, svg, key) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = `btn btn-icon ${cls}`; b.setAttribute('aria-label', label);
+  b.innerHTML = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${svg}</svg>`;
+  if (key) b.dataset.focusKey = key;
+  return b;
+}
+
+function checkRow(it) {
+  const li = document.createElement('li');
+  const open = app.openKey === it.key, done = app.checked.has(it.key);
+  li.className = (open ? 'open ' : '') + (done ? 'done' : '');
+  li.dataset.key = it.key;
+  const row = document.createElement('div');
+  row.className = 'check-row';
+  const color = it.kind === 'custom' ? 'var(--adj)' : `var(--flag-${it.kind === 'bang' ? 'loud' : it.kind})`;
+  row.innerHTML = `<span class="n" style="background:${color}"></span><span class="t num"></span><span class="k"><span></span><small></small></span>`;
+  row.querySelector('.n').textContent = it.kind === 'custom' ? '✎' : it.n;
+  row.querySelector('.t').textContent = fmtTime(it.a + (it.kind === 'custom' ? 0 : 0.3));
+  row.querySelector('.k > span').textContent = it.label;
+  row.querySelector('.k small').textContent = it.adj && adjLabel(it.adj) !== 'No change' ? adjLabel(it.adj) : it.help;
+  const t = fmtTime(it.a);
+  const adjB = iconBtn('', `Adjust ${it.label.toLowerCase()} at ${t}`, '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>', it.key + ':adj');
+  adjB.setAttribute('aria-expanded', String(open));
+  adjB.onclick = () => openCheck(open ? null : it.key);
+  const play = iconBtn('', `Listen at ${t}`, '<path d="M7 5l12 7-12 7z" fill="currentColor" stroke="none"/>', it.key + ':play');
+  play.onclick = () => listenAt(it);
+  row.append(adjB, play);
+  if (it.kind !== 'custom') {
+    const ok = iconBtn('', `Mark ${t} as checked`, '<path d="M5 12l5 5 9-10"/>', it.key + ':ok');
+    ok.setAttribute('aria-pressed', String(done));
+    ok.onclick = () => { done ? app.checked.delete(it.key) : app.checked.add(it.key); renderChecks(); scheduleSave(); };
+    row.append(ok);
+  } else {
+    const del = iconBtn('', `Remove adjustment at ${t}`, '<path d="M6 6l12 12M18 6L6 18"/>', it.key + ':del');
+    del.onclick = () => { app.edits.removeAdj(it.adj.id); toast('Adjustment removed', { label: 'Undo', run: undo }); };
+    row.append(del);
+  }
+  li.append(row);
+  if (open) li.append(adjPanel(it));
+  return li;
+}
+
+function adjPanel(it) {
+  const p = document.createElement('div');
+  p.className = 'adj-panel';
+  const note = document.createElement('span');
+  note.className = 'small muted';
+  note.textContent = 'Only affects this place. Press B to compare with the original.';
+  p.append(note);
+  for (const c of KIND_CTRLS[it.kind]) {
+    const d = CTRL[c], v = it.adj?.[d.key] ?? 0;
+    const lab = document.createElement('label');
+    lab.className = 'slider';
+    lab.innerHTML = `<span class="slider-head"><span></span><output class="num"></output></span><input type="range"><span class="slider-scale num"><span></span><span></span></span>`;
+    lab.querySelector('.slider-head > span').textContent = d.name;
+    const out = lab.querySelector('output');
+    out.textContent = nb(d.fmt(v));
+    const r = lab.querySelector('input');
+    Object.assign(r, { min: d.min, max: d.max, step: d.step, value: Math.max(d.min, Math.min(d.max, v)) });
+    r.dataset.focusKey = `${it.key}:${c}`;
+    const [lo, hi] = lab.querySelectorAll('.slider-scale span');
+    lo.textContent = d.lo; hi.textContent = d.hi;
+    r.addEventListener('input', () => {
+      const val = Number(r.value);
+      out.textContent = nb(d.fmt(val));
+      const id = ensureAdj(it);
+      app.edits.live((s) => { const a = s.adj.find((x) => x.id === id); if (a) a[d.key] = val; });
+    });
+    r.addEventListener('change', () => app.edits.endLive());
+    p.append(lab);
+  }
+  const act = document.createElement('div');
+  act.className = 'adj-actions';
+  const reset = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn-small', textContent: 'Reset' });
+  reset.onclick = () => { if (it.adj) app.edits.removeAdj(it.adj.id); };
+  const done = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn-small btn-primary', textContent: 'Done' });
+  done.onclick = () => { if (it.kind !== 'custom') app.checked.add(it.key); app.openKey = null; renderChecks(); scheduleSave(); };
+  act.append(reset, done);
+  p.append(act);
+  return p;
+}
+
+/** The adjustment region for a checklist item, created on first use. */
+function ensureAdj(it) {
+  const found = app.edits.state.adj.find((r) => r.key === it.key);
+  if (found) return found.id;
+  app.edits.live((s) => {
+    s.adj.push({ id: 'a' + Date.now().toString(36), key: it.key, a: it.a, b: it.b, level: 0, echo: 0, orig: 0 });
+  });
+  return app.edits.state.adj.find((r) => r.key === it.key).id;
+}
+
+function openCheck(key, scroll = false) {
+  app.openKey = key;
+  renderChecks();
+  if (!key) return;
+  const it = checkItems().find((x) => x.key === key);
+  if (it) { app.view.centerOn((it.a + it.b) / 2); seek(it.a); }
+  const li = $('checkList').querySelector(`li[data-key="${CSS.escape(key)}"]`);
+  if (scroll && li) { li.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); li.querySelector('input, button')?.focus({ preventScroll: true }); }
+}
+
+function listenAt(it) {
+  const t = Math.max(app.edits.state.start, it.a - 1);
+  app.view.centerOn((it.a + it.b) / 2);
+  app.playhead = t;
+  playFrom(t);
+}
+
+function adjustSelection() {
+  const sel = app.view.selection;
+  if (!sel || !app.snd?.ready) return;
+  const key = 'sel-' + Date.now().toString(36);
+  app.edits.addAdj({ key, a: sel[0], b: sel[1] });
+  app.view.setSelection(null);
+  openCheck(key, true);
 }
 
 // ------------------------------------------------------------------ editor
@@ -146,7 +669,7 @@ function renderLegend() {
     b.children[1].textContent = app.voices[i];
     b.onclick = async () => {
       const name = await ask({ title: 'Name this voice', text: i === 0 ? 'The left microphone.' : 'The right microphone.', value: app.voices[i], ok: 'Save' });
-      if (name) { app.voices[i] = name.slice(0, 40); renderLegend(); }
+      if (name) { app.voices[i] = name.slice(0, 40); renderLegend(); syncSound(); scheduleSave(); }
     };
     leg.append(b);
   }
@@ -156,16 +679,20 @@ function onEditsChanged() {
   const e = app.edits, segs = e.segments();
   $('undoBtn').disabled = !e.undoStack.length;
   $('redoBtn').disabled = !e.redoStack.length;
-  $('fileLength').textContent = nb(`${fmtTime(app.buffer.duration)} → ${fmtTime(e.keptDuration())}`);
+  $('fileLength').textContent = nb(`${fmtTime(app.duration)} → ${fmtTime(e.keptDuration())}`);
   $('clockTotal').textContent = fmtTime(e.keptDuration());
   renderEditsList();
   renderLevels(segs);
+  syncSound();
+  if (!e.liveBefore || !document.activeElement?.closest('#checkList')) renderChecks();
   if (app.view) app.view.draw();
+  remeasure();
+  scheduleSave();
   if (app.player.playing) playFrom(currentTime());
 }
 
 function renderEditsList() {
-  const { start, end } = app.edits.state, d = app.buffer.duration;
+  const { start, end } = app.edits.state, d = app.duration;
   const list = $('editsList');
   list.replaceChildren();
   const row = (color, title, sub, label, aria, fn, jump) => {
@@ -213,9 +740,18 @@ function renderLevels(segs) {
     : nb(`Export brings it to ${minus(p.lufs)} LUFS (${p.name}).`);
   const pk = peakDb(app.an.peakM, segs);
   $('lvlPeak').textContent = isFinite(pk) ? nb(`${minus(pk.toFixed(1))} dB`) : '–';
-  const vd = voiceDifference(app.an, segs);
+  const notes = [];
+  if (app.an.clipped > 20) notes.push('The recording clips (hits the top level) in places. That cannot be repaired afterwards; record a little lower next time.');
+  if (app.an.sameChannels) notes.push('Both channels are the same, so the voices cannot be told apart. Recording one mic per channel works best.');
+  if (!app.an.stereo) notes.push('This is a mono file, so the voices cannot be told apart.');
+  const ol = loudness(app.an.blocks, segs);
+  if (ol != null && ol < -45) notes.push('The recording is very quiet, so noise is raised along with the voices.');
+  $('recNotes').replaceChildren(...notes.map((n) => Object.assign(document.createElement('li'), { textContent: n })));
+  $('recNotes').hidden = !notes.length;
   $('lvlVoicesRow').hidden = !app.an.stereo;
-  $('lvlVoices').textContent = vd == null ? '–' : nb(`${vd.toFixed(1)} dB apart`);
+  const before = app.measOrig?.voiceDiff, after = app.snd?.ready ? app.meas?.voiceDiff : null;
+  const fmtD = (v) => Math.abs(v).toFixed(1);
+  $('lvlVoices').textContent = before == null ? (app.snd?.ready ? '–' : 'After processing') : nb(after == null ? `${fmtD(before)} dB apart` : `${fmtD(before)} → ${fmtD(after)} dB apart`);
 }
 
 function setFold(on) {
@@ -250,7 +786,7 @@ function keptPosition(t) {
 }
 function currentTime() { return app.player.position() ?? app.playhead; }
 function seek(t) {
-  app.playhead = Math.max(0, Math.min(app.buffer.duration, t));
+  app.playhead = Math.max(0, Math.min(app.duration, t));
   app.view.playhead = app.playhead;
   $('clockNow').textContent = fmtTime(keptPosition(app.playhead));
   app.view.draw();
@@ -278,7 +814,7 @@ function stopPlayback() {
   $('playBtn').setAttribute('aria-label', 'Play');
 }
 function togglePlay() {
-  if (!app.buffer) return;
+  if (!app.snd) return;
   if (app.player.playing) stopPlayback();
   else playFrom(app.playhead);
 }
@@ -297,7 +833,7 @@ function tick() {
 let draft = null;
 
 function openExport() {
-  if (!app.buffer) return;
+  if (!app.snd) return;
   draft = { ...presets.findPreset(app.presetId) };
   const base = app.file.name.replace(/\.[^.]+$/, '').replace(/[-_ ]*raw$/i, '').trim() || 'episode';
   $('fileNameInput').value = base;
@@ -329,6 +865,10 @@ function renderExport() {
   $('helpCh').textContent = draft.channels === 1 ? 'Voices in the middle.' : 'Same sound in both channels.';
   $('helpRate').textContent = 'Apple recommends 96–128 for mono.';
   $('silValue').textContent = nb(`${draft.silence} s`);
+  const note = $('exportNote');
+  note.hidden = !!app.snd.ready;
+  if (app.proc.state === 'running') note.textContent = nb(`The studio sound is still being prepared (${Math.round(app.proc.frac * 100)} %). Exporting now gives the sound as recorded.`);
+  else if (!app.snd.ready) note.textContent = 'The studio sound is not available. Exporting gives the sound as recorded.';
   const kept = app.edits.keptDuration(), total = kept + draft.silence;
   const mb = draft.format === 'mp3' ? (total * draft.kbps) / 8 / 1000 : (total * RATE * 3 * draft.channels) / 1e6;
   const ext = draft.format;
@@ -366,7 +906,7 @@ function presetButton(p, own) {
 
 function syncPresetLabel() {
   $('presetLabel').textContent = presets.findPreset(app.presetId).name;
-  if (app.buffer) renderLevels(app.edits.segments());
+  if (app.snd) { renderLevels(app.edits.segments()); remeasure(); }
 }
 
 function setExportBusy(busy) {
@@ -385,28 +925,34 @@ async function doExport() {
   const fill = $('exportFill'), status = $('exportStatus');
   const progress = (f, text) => { fill.style.width = Math.round(f * 100) + '%'; status.textContent = text; };
   try {
-    let gainDb = 0;
-    if (p.lufs != null) {
-      const measured = loudness(app.an.blocks, segs);
-      if (measured != null) gainDb = p.lufs - (measured + (p.channels === 2 ? 3.01 : 0));
+    const st = app.edits.state, mode = app.snd.ready ? 'processed' : 'original';
+    progress(0, mode === 'processed' ? 'Making the studio sound' : 'Putting the parts together');
+    const sound = { ...st.sound, music: st.sound.music || !!p.music };
+    const mono = await renderTrack((a, b) => renderRange(app.snd, a, b, sound, st.adj, mode), segs,
+      (f) => progress(f * 0.45, mode === 'processed' ? 'Making the studio sound' : 'Putting the parts together'));
+    const measured = lufsOf(kBlocks(mono));
+    // Target loudness, or the recording's own loudness when the preset keeps the level
+    const target = p.lufs != null ? p.lufs - (p.channels === 2 ? 3.01 : 0) : loudness(app.an.blocks, segs);
+    const gainDb = measured != null && target != null ? target - measured : 0;
+    progress(0.5, 'Setting the level');
+    finishTrack(mono, gainDb, 0.6);
+    // The limiter lowers loudness a little; top up once so the file lands on the target
+    for (let i = 0; i < 3 && target != null; i++) {
+      const after = lufsOf(kBlocks(mono));
+      if (after == null || target - after < 0.1) break;
+      finishTrack(mono, target - after + 0.05, 0);
+      await new Promise((r) => setTimeout(r, 0));
     }
-    progress(0, 'Putting the parts together');
-    const mono = await renderMono(app.buffer, segs, gainDb, (f) => progress(f * 0.4, 'Putting the parts together'));
     let blob;
     if (p.format === 'mp3') {
-      blob = await encodeMp3(mono, p.channels, p.kbps, p.silence, (f) => progress(0.4 + f * 0.6, 'Making the MP3 file'));
+      blob = await encodeMp3(mono, p.channels, p.kbps, p.silence, (f) => progress(0.5 + f * 0.5, 'Making the MP3 file'));
     } else {
       progress(0.7, 'Making the WAV file');
       blob = encodeWav(mono, p.channels, p.silence);
     }
     progress(1, 'Done');
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `${name}.${p.format}`;
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    download(blob, `${name}.${p.format}`);
+    if (app.project && mode === 'processed') { app.project.exported = Date.now(); savePending = true; saveNow(); }
     $('exportDialog').close();
     toast(`Saved ${name}.${p.format}`);
   } catch (err) {
@@ -421,7 +967,8 @@ async function doExport() {
 function bind() {
   $('fileInput').addEventListener('change', (e) => openFile(e.target.files[0]));
   $('loadingBack').addEventListener('click', () => { $('loadingCard').hidden = true; $('dropZone').hidden = false; });
-  $('newFileBtn').addEventListener('click', () => $('fileInput').click());
+  $('newFileBtn').addEventListener('click', goHome);
+  $('brandLink').addEventListener('click', (e) => { e.preventDefault(); goHome(); });
   const dz = $('dropZone');
   window.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('over'); });
   window.addEventListener('dragleave', (e) => { if (!e.relatedTarget) dz.classList.remove('over'); });
@@ -437,6 +984,7 @@ function bind() {
   $('setStartBtn').addEventListener('click', () => app.edits.setStart(currentTime()));
   $('setEndBtn').addEventListener('click', () => app.edits.setEnd(currentTime()));
 
+  bindSliders();
   $('exportBtn').addEventListener('click', openExport);
   $('presetBtn').addEventListener('click', openExport);
   $('doExportBtn').addEventListener('click', doExport);
@@ -471,8 +1019,8 @@ function bind() {
   window.addEventListener('pointerdown', () => { keyboardNav = false; }, true);
   window.addEventListener('keydown', (e) => { if (e.key === 'Tab' || e.key.startsWith('Arrow')) keyboardNav = true; }, true);
   window.addEventListener('keydown', (e) => {
-    if (!app.buffer || $('editorView').hidden || document.querySelector('dialog[open]')) return;
-    const typing = e.target.closest('input, textarea, [contenteditable]');
+    if (!app.snd || $('editorView').hidden || document.querySelector('dialog[open]')) return;
+    const typing = e.target.closest('input:not([type="range"]):not([type="checkbox"]), textarea, [contenteditable]');
     if (typing) return;
     const mod = e.metaKey || e.ctrlKey;
     if (e.key === ' ' && !(keyboardNav && e.target.closest('button, a'))) { e.preventDefault(); togglePlay(); }
@@ -483,11 +1031,14 @@ function bind() {
     else if (e.key === '-' || e.key === '_') app.view.zoom(0.5);
     else if (e.key === 'Escape') app.view.setSelection(null);
     else if (e.key === 'Home') seek(app.edits.state.start);
+    else if ((e.key === 'b' || e.key === 'B') && !mod && app.snd.ready) setMode(effectiveMode() === 'processed' ? 'original' : 'processed');
   });
   window.addEventListener('beforeunload', (e) => {
-    if (app.edits && app.edits.undoStack.length) { e.preventDefault(); e.returnValue = ''; }
+    if (savePending && app.edits) { saveNow(); e.preventDefault(); e.returnValue = ''; }
   });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
   syncPresetLabel();
+  renderProjects();
 }
 
 bind();

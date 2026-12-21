@@ -2,7 +2,7 @@
 
 export const BUILTIN = [
   { id: 'speech', name: 'Speech', format: 'mp3', channels: 1, kbps: 96, lufs: -19, silence: 2 },
-  { id: 'music', name: 'Speech + music', format: 'mp3', channels: 2, kbps: 192, lufs: -16, silence: 2 },
+  { id: 'music', name: 'Speech + music', format: 'mp3', channels: 2, kbps: 192, lufs: -16, silence: 2, music: true },
   { id: 'video', name: 'For video', format: 'wav', channels: 2, kbps: null, lufs: -14, silence: 0 },
   { id: 'work', name: 'Work file', format: 'wav', channels: 1, kbps: null, lufs: null, silence: 0 },
 ];

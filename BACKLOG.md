@@ -7,11 +7,8 @@ Bakgrund och ljudkrav: [docs/plan.md](docs/plan.md)
 
 Prioriterat för: en app du kan använda så snart som möjligt
 
-- **A** – stark modell, hög nivå – Studioljud i appen
-  - F-007, F-008 – Ljudkedjan i webbläsaren, reglage med mått, Original/Processed, checklistan och lokala justeringar
-  - F-013 – Automatisk slutpunkt som bortser från skräpljud
-- **B** – standardmodell, medelnivå – Spara och släppa – bygger på A
-  - F-009, F-010 – Projektlista och säkerhetskopia, licenser och README för öppen källkod
+- **A** – standardmodell, medelnivå – Klart för öppen källkod – väntar på ditt licensval
+  - F-010 – Licensfil, kontroll av CodeQL-resultatet
 
 ## Open
 
@@ -20,11 +17,7 @@ Prioriterat för: en app du kan använda så snart som möjligt
 | D-001 | Hög | Pågår 2026-12-20, claude/sound-test | Välj metoder för eko, läckage och nivåer. Kontrollera licens för både kod och modellvikter (gratis, kommersiellt bruk, får spridas vidare). Bygg ett testflöde och prova det på fritt licensierat tal. |
 | D-002 | Hög | Pågår 2026-12-20, väntar på lyssning | Ljudtest på riktigt material enligt docs/plan.md. |
 | D-003 | Hög | Klar 2026-12-21 | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
-| F-007 | Hög | Pågår 2026-12-21, main | Studioljud: bearbetningskedjan i docs/plan.md, körs en gång och sparas. |
-| F-008 | Hög | Pågår 2026-12-21, main | Före/efter med samma ljudstyrka, få reglage som slår igenom direkt, markerade osäkra ställen som kan justeras var för sig. Lokala justeringar (förslag 2026-12-21): på ett markerat ställe eller en egen markering väljs t.ex. mer/mindre lyft, mindre ekoborttagning eller mer original. De gäller bara den biten, hörs direkt, syns som ett band i ljudvågen och kan tas bort. |
-| F-009 | Medel | Öppen | Spara arbetet och fortsätt senare, samt återanvända inställningar. Varna för inspelningsproblem. Projektlista på startsidan (skiss 2026-12-21): flera projekt med status, öppna, byt namn, ladda ner säkerhetskopia, ta bort. Sparas i webbläsaren (originalfil och redigeringar). Den tunga bearbetningen kan behöva köras om när ett projekt öppnas. |
-| F-010 | Medel | Öppen | Öppen källkod: välj licens, README, licenslista för allt som ingår, CodeQL. |
-| F-013 | Medel | Pågår 2026-12-21, main (delvis klar) | Tystnad i slutet: appen hittar var tal och eventuell musik slutar, tonar ut och lägger ett valt antal sekunder tystnad. Klart: uttoning och valt antal sekunder helt tyst vid exporten, slutpunkten sätts för hand. Kvar: automatisk slutpunkt som bortser från skräpljud, kräver taldetektering (görs med F-007). |
+| F-010 | Medel | Pågår 2026-12-21, main | Öppen källkod: README och licenslista för allt som ingår (vendor/README.md) klara, CodeQL-arbetsflöde tillagt. Kvar: välja licens för appen och kontrollera CodeQL-resultatet. |
 
 ## Parkerat
 
@@ -35,6 +28,11 @@ Prioriterat för: en app du kan använda så snart som möjligt
 - F-015 – Plugin till DaVinci Resolve (VST3/AU) för klipp. Kräver att ljudmotorn hålls separat från appens gränssnitt. Bearbetningen behöver se hela klippet i förväg, så plugin-varianten blir troligen analysera, sedan cachea eller bouncea i Resolve.
 
 ## Done
+
+- 2026-12-21: F-009 klar. Projektlista på startsidan med status, öppna, byt namn, säkerhetskopia och ta bort med Ångra. Autospar i webbläsaren (originalfil och redigeringar). Senaste ljudinställningar och röstnamn används för nya projekt. Varningar för klippning, samma ljud i båda kanalerna, mono och mycket svag inspelning. Den tunga bearbetningen körs om när ett projekt öppnas.
+- 2026-12-21: F-013 klar. Slutpunkten sätts automatiskt där talet slutar (taldetektering, skräpljud räknas inte), med uttoning 0,6 s. Bara om slutet inte satts för hand, och går att ångra. Med musikskydd räknas även musik.
+- 2026-12-21: F-008 klar. Original/Processed med samma ljudstyrka (B), reglage Echo reduction, Voice balance och Keep original med mått, Advanced med musikskydd. To check-lista (Quiet, Loud, Bang, Laugh) med lyssna, bocka av och lokala justeringar som syns som band i ljudvågen. Egna markeringar kan justeras likadant.
+- 2026-12-21: F-007 klar. Ljudkedjan från ljudtestet körs i webbläsaren och stämmer med v2-filen. Se docs/plan.md.
 
 - 2026-12-21: F-014 klar i webbappen. Förval: färdiga och egna. Färdiga (förslag): Tal (mono mp3 96 kbps, -19 LUFS), Tal och musik (stereo mp3 192 kbps, -16 LUFS), Video (stereo, 48 kHz, -14 LUFS), Original för vidare arbete (wav utan volymanpassning). Ett förval styr även tystnad i slutet (F-013) och om musik ska skyddas. Egna förval sparas från de aktuella inställningarna och kan tas bort, med Ångra. Musikskyddet kommer med F-007.
 - 2026-12-21: F-006 klar i webbappen. Export, med mono mp3 96 kbps som förval.
