@@ -20,11 +20,11 @@ Prioriterat för: en app du kan använda så snart som möjligt
 | D-001 | Hög | Pågår 2026-12-20, claude/sound-test | Välj metoder för eko, läckage och nivåer. Kontrollera licens för både kod och modellvikter (gratis, kommersiellt bruk, får spridas vidare). Bygg ett testflöde och prova det på fritt licensierat tal. |
 | D-002 | Hög | Pågår 2026-12-20, väntar på lyssning | Ljudtest på riktigt material enligt docs/plan.md. |
 | D-003 | Hög | Klar 2026-12-21 | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
-| F-007 | Hög | Öppen | Studioljud: bearbetningskedjan i docs/plan.md, körs en gång och sparas. |
-| F-008 | Hög | Öppen | Före/efter med samma ljudstyrka, få reglage som slår igenom direkt, markerade osäkra ställen som kan justeras var för sig. Lokala justeringar (förslag 2026-12-21): på ett markerat ställe eller en egen markering väljs t.ex. mer/mindre lyft, mindre ekoborttagning eller mer original. De gäller bara den biten, hörs direkt, syns som ett band i ljudvågen och kan tas bort. |
+| F-007 | Hög | Pågår 2026-12-21, main | Studioljud: bearbetningskedjan i docs/plan.md, körs en gång och sparas. |
+| F-008 | Hög | Pågår 2026-12-21, main | Före/efter med samma ljudstyrka, få reglage som slår igenom direkt, markerade osäkra ställen som kan justeras var för sig. Lokala justeringar (förslag 2026-12-21): på ett markerat ställe eller en egen markering väljs t.ex. mer/mindre lyft, mindre ekoborttagning eller mer original. De gäller bara den biten, hörs direkt, syns som ett band i ljudvågen och kan tas bort. |
 | F-009 | Medel | Öppen | Spara arbetet och fortsätt senare, samt återanvända inställningar. Varna för inspelningsproblem. Projektlista på startsidan (skiss 2026-12-21): flera projekt med status, öppna, byt namn, ladda ner säkerhetskopia, ta bort. Sparas i webbläsaren (originalfil och redigeringar). Den tunga bearbetningen kan behöva köras om när ett projekt öppnas. |
 | F-010 | Medel | Öppen | Öppen källkod: välj licens, README, licenslista för allt som ingår, CodeQL. |
-| F-013 | Medel | Delvis klar 2026-12-21 | Tystnad i slutet: appen hittar var tal och eventuell musik slutar, tonar ut och lägger ett valt antal sekunder tystnad. Klart: uttoning och valt antal sekunder helt tyst vid exporten, slutpunkten sätts för hand. Kvar: automatisk slutpunkt som bortser från skräpljud, kräver taldetektering (görs med F-007). |
+| F-013 | Medel | Pågår 2026-12-21, main (delvis klar) | Tystnad i slutet: appen hittar var tal och eventuell musik slutar, tonar ut och lägger ett valt antal sekunder tystnad. Klart: uttoning och valt antal sekunder helt tyst vid exporten, slutpunkten sätts för hand. Kvar: automatisk slutpunkt som bortser från skräpljud, kräver taldetektering (görs med F-007). |
 
 ## Parkerat
 
