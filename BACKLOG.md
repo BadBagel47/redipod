@@ -8,7 +8,7 @@ Bakgrund och ljudkrav: [docs/plan.md](docs/plan.md)
 Prioriterat för: en app du kan använda så snart som möjligt
 
 - **A** – standardmodell, medelnivå – Klart för öppen källkod – väntar på ditt licensval
-  - F-010 – Licensfil, kontroll av CodeQL-resultatet
+  - F-010 – Licensfil för appen
 
 ## Open
 
@@ -17,7 +17,7 @@ Prioriterat för: en app du kan använda så snart som möjligt
 | D-001 | Hög | Pågår 2026-12-20, claude/sound-test | Välj metoder för eko, läckage och nivåer. Kontrollera licens för både kod och modellvikter (gratis, kommersiellt bruk, får spridas vidare). Bygg ett testflöde och prova det på fritt licensierat tal. |
 | D-002 | Hög | Pågår 2026-12-20, väntar på lyssning | Ljudtest på riktigt material enligt docs/plan.md. |
 | D-003 | Hög | Klar 2026-12-21 | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
-| F-010 | Medel | Pågår 2026-12-21, main | Öppen källkod: README och licenslista för allt som ingår (vendor/README.md) klara, CodeQL-arbetsflöde tillagt. Kvar: välja licens för appen och kontrollera CodeQL-resultatet. |
+| F-010 | Medel | Pågår 2026-12-21, main | Öppen källkod: README och licenslista för allt som ingår (vendor/README.md) klara, CodeQL körs vid varje push (första körningen lyckades). Kvar: välja licens för appen. |
 
 ## Parkerat
 

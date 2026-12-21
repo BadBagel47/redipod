@@ -3,7 +3,7 @@
 Rules version: 1.18
 Inventory: 2026-12-20
 Project language: English (product text and README; default for new projects, the user has not chosen otherwise)
-Publishing method: GitHub Pages from main, root folder (https://badbagel47.github.io/redipod/), once switched on by the user. Then a push to main publishes.
+Publishing method: GitHub Pages from main, root folder (https://badbagel47.github.io/redipod/). A push to main publishes (on since 2026-12-21, checked in the cloud browser).
 
 ## Syfte
 
@@ -20,7 +20,7 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 ## Nästa steg
 
 1. Användaren provar appen på sin Mac när Pages är påslaget: tid för bearbetning, minne, och om ljudet låter som v2-filen.
-2. F-010: licens för appen (väntar på användarens val), CodeQL.
+2. F-010: licens för appen (väntar på användarens val).
 3. Finjustera To check-listan efter användarens lyssning (antal och sorter).
 
 ## Decisions
@@ -44,11 +44,11 @@ Användarens beslut 2026-12-20:
 
 ## One-time actions
 
-- GitHub Pages från main, rotmappen: väntar på användaren (2026-12-21). Agenten når inte Pages-inställningen via API och kan inte öppna github.io från sin miljö.
+- GitHub Pages från main, rotmappen: på (påslaget av användaren, kontrollerat 2026-12-21).
 
 - Secret scanning med push protection och Dependabot security updates: på (kontrollerat 2026-12-20).
 - Dependabot alerts: kunde inte läsas från agentens miljö 2026-12-20.
-- CodeQL: arbetsflöde .github/workflows/codeql.yml tillagt 2026-12-21 (avancerad setup, mappen vendor undantagen). Resultatet inte kontrollerat än.
+- CodeQL: arbetsflöde .github/workflows/codeql.yml tillagt 2026-12-21 (avancerad setup, mappen vendor undantagen). Första körningen lyckades 2026-12-21. Larmen kan inte läsas från agentens miljö; de syns under Security i repot.
 
 ## Miljö
 
