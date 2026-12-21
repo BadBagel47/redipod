@@ -13,7 +13,7 @@ Inga körförslag just nu. Nästa steg är att användaren provar appen på sin 
 |---|---|---|---|
 | D-001 | Hög | Pågår 2026-12-20, claude/sound-test | Välj metoder för eko, läckage och nivåer. Kontrollera licens för både kod och modellvikter (gratis, kommersiellt bruk, får spridas vidare). Bygg ett testflöde och prova det på fritt licensierat tal. |
 | D-002 | Hög | Pågår 2026-12-20, väntar på lyssning | Ljudtest på riktigt material enligt docs/plan.md. |
-| F-018 | Medel | Öppen | Hoppa till start och slut i tidslinjen. Idag finns bara Home-tangenten till start, och ingen tangent till slut. Lägg till End, kortkommandon som fungerar på Mac utan Home/End-tangenter (t.ex. Cmd+← och Cmd+→, fn+← och fn+→) och eventuellt knappar vid uppspelningen. Önskat av användaren 2026-12-21. |
+| F-018 | Medel | Öppen | Hoppa till start och slut i tidslinjen. Idag finns bara Home-tangenten till start, och ingen tangent till slut. Lägg till End (fn+→ på Mac; fn+← ger redan Home) och två knappar vid uppspelningen. Inte Cmd+←/→: det är bakåt/framåt i webbläsaren på Mac. Önskat av användaren 2026-12-21. |
 | D-003 | Hög | Klar 2026-12-21 | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
 
 ## Parkerat
