@@ -2,10 +2,10 @@ import { RATE, decodeFile, analyse, loudness, peakDb, Player, renderTrack, finis
 import { Edits, fmtTime } from './edits.js';
 import { WaveView } from './wave.js';
 import * as presets from './presets.js';
-import { renderRange } from './engine/mix.js';
+import { renderRange, renderOriginalStereo } from './engine/mix.js';
 import { processAll, speechEnd } from './engine/processing.js';
 import { findFlags, KIND_LABEL, KIND_HELP } from './engine/flags.js';
-import { measure, kBlocks, lufsOf } from './engine/measure.js';
+import { measure, kBlocks, lufsOf, stereoLoudness } from './engine/measure.js';
 import * as store from './projects.js';
 import * as keys from './keys.js';
 
@@ -277,7 +277,7 @@ function startEditor(file, snd, an, project) {
   app.duration = snd.duration;
   app.an = an;
   app.playhead = 0;
-  app.flags = []; app.checked = new Set(); app.openKey = null; app.meas = null; app.measOrig = null; app.curCheck = null; app.markIn = null;
+  app.flags = []; app.checked = new Set(); app.openKey = null; app.meas = null; app.measOrig = null; app.origLufs = undefined; app.curCheck = null; app.markIn = null;
   app.mode = 'processed';
   if (app.player) app.player.stop();
   app.player = new Player(renderForPlayback);
@@ -459,17 +459,17 @@ function remeasure(now = false) {
 function listenGain(mode) {
   const p = presets.findPreset(app.presetId), target = p.lufs ?? -19;
   if (mode === 'processed') return target - (app.meas?.lufs ?? -1);
-  const l = loudness(app.an.blocks, app.edits.segments());
-  return l == null ? 0 : target - l;
+  if (app.origLufs === undefined) app.origLufs = stereoLoudness(app.snd);
+  return app.origLufs == null ? 0 : target - app.origLufs;
 }
 
 function renderForPlayback(a, b) {
   const st = app.edits.state, mode = effectiveMode();
-  const y = renderRange(app.snd, a, b, st.sound, st.adj, mode);
   const g = Math.pow(10, listenGain(mode) / 20);
-  for (let i = 0; i < y.length; i++) y[i] *= g;
-  limit(y, 0.98);
-  return y;
+  // Original as recorded, one mic per side; mixing the mics would sound hollow (they are a few ms apart)
+  const chans = mode === 'original' ? renderOriginalStereo(app.snd, a, b) : [renderRange(app.snd, a, b, st.sound, st.adj, mode)];
+  for (const y of chans) { for (let i = 0; i < y.length; i++) y[i] *= g; limit(y, 0.98); }
+  return chans.length > 1 ? chans : chans[0];
 }
 
 function bindSliders() {

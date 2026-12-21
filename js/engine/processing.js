@@ -3,6 +3,7 @@
 
 import { SR, gauss, maxFilter, percentile, clip } from './dsp.js';
 import { curves, holdMic } from './mix.js';
+import { LAG_WIN, lagTracks } from './lags.js';
 import { VAD_HOP } from './vad.js';
 
 export const CH = VAD_HOP * 800;   // 25.6 s per chunk (multiple of 480, 1536 and 2400)
@@ -27,6 +28,7 @@ export function processAll(snd, d, onProgress, signal) {
   snd.zs = [new Int16Array(T), new Int16Array(T)];
   const n10 = Math.ceil(T / 480), nV = Math.ceil(T / VAD_HOP);
   const m = new Float32Array(n10), phiMax = new Float32Array(n10), vadIn = new Float32Array(nV), vadOut = new Float32Array(nV);
+  const lags = new Float32Array(Math.ceil(T / LAG_WIN) * 4);
   const P65 = Float32Array.from(d.map((c) => percentile(c, 65)));
   const iz = 1 / snd.scale.z;
   const W = Math.min(workerCount(), nChunks);
@@ -50,7 +52,7 @@ export function processAll(snd, d, onProgress, signal) {
       const [X0, X1] = snd.x, sx = snd.scale.x;
       for (let i = a; i < b; i++) { x0[i - a] = X0[i] * sx; x1[i - a] = X1[i] * sx; }
       w.job = { k, s0, s1, a, b };
-      w.postMessage({ type: 'chunk', id: k, x0, x1, P65 }, [x0.buffer, x1.buffer]);
+      w.postMessage({ type: 'chunk', id: k, a, x0, x1, P65 }, [x0.buffer, x1.buffer]);
     };
     const receive = (w, r) => {
       const { s0, s1, a, b } = w.job;
@@ -72,11 +74,15 @@ export function processAll(snd, d, onProgress, signal) {
       for (let k = s0 / VAD_HOP; k < Math.ceil(s1 / VAD_HOP); k++) {
         vadIn[k] = r.vadIn[k - a / VAD_HOP] ?? 0; vadOut[k] = r.vadOut[k - a / VAD_HOP] ?? 0;
       }
+      if (r.lags) for (let k = Math.ceil(s0 / LAG_WIN); k < Math.ceil(s1 / LAG_WIN); k++) {
+        const q = k - r.lagK0;
+        if (q >= 0 && q * 4 + 4 <= r.lags.length) lags.set(r.lags.subarray(q * 4, q * 4 + 4), k * 4);
+      }
       done++;
       const el = (performance.now() - t0) / 1000;
       onProgress?.(done / nChunks, done ? el / done * (nChunks - done) : null);
       if (done === nChunks) {
-        buildGrids(snd, d, { m, phiMax, vadIn, vadOut });
+        buildGrids(snd, d, { m, phiMax, vadIn, vadOut, lags });
         finish();
       } else send(w);
     };
@@ -95,11 +101,11 @@ export function processAll(snd, d, onProgress, signal) {
 }
 
 /** Everything the mixer and the checklist need, from the per-chunk results. */
-export function buildGrids(snd, d, { m, phiMax, vadIn, vadOut }) {
+export function buildGrids(snd, d, { m, phiMax, vadIn, vadOut, lags }) {
   const { G, diff, meds } = curves(d, vadIn);
   const dn = holdMic(d, diff, phiMax);
   const keep = m.map((v, k) => Math.max(v, clip(phiMax[k] * 1.3, 0, 1)));
-  snd.grids = { G, diff, dn, m, keep, phiMax, vadIn, vadOut, vad: maxFilter(vadIn, 5), meds, d, music: musicMask(d, vadIn, meds) };
+  snd.grids = { G, diff, dn, m, keep, phiMax, vadIn, vadOut, vad: maxFilter(vadIn, 5), meds, d, music: musicMask(d, vadIn, meds), lag: lags ? lagTracks(lags, dn, vadIn) : null };
   snd.ready = true;
 }
 

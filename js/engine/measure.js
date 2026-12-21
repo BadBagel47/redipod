@@ -1,7 +1,7 @@
 // Quick measurements on a sample of the episode, so the controls can show real numbers.
 
 import { SR, percentile } from './dsp.js';
-import { renderRange } from './mix.js';
+import { renderRange, renderOriginalStereo } from './mix.js';
 
 // BS.1770 K-weighting at 48 kHz
 const K1 = [1.53512485958697, -2.69169618940638, 1.19839281085285, -1.69065929318241, 0.73248077421585];
@@ -106,4 +106,16 @@ export async function measure(snd, st, regions, segs, mode = 'processed', isStal
   if (pauses.length > 50) out.echoDb = Math.max(0, percentile(dry0, 50) - percentile(pauses, 50));
   if (v1.length > 50 && v2.length > 50) out.voiceDiff = percentile(v1, 50) - percentile(v2, 50);
   return out;
+}
+
+/** Loudness of the recording played in stereo, one mic per side (sampled). */
+export function stereoLoudness(snd) {
+  const wins = sampleWindows([[0, snd.length / SR]], 20, 3);
+  let blocks = [];
+  for (const t of wins) {
+    const a = Math.round(t * SR), [L, R] = renderOriginalStereo(snd, a, a + 3 * SR);
+    const bl = kBlocks(L), br = kBlocks(R);
+    blocks = blocks.concat(Array.from(bl, (v, k) => v + br[k]));
+  }
+  return lufsOf(blocks);
 }

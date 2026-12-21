@@ -134,7 +134,8 @@ export function voiceDifference(an, segments) {
 
 /**
  * Plays the kept parts back to back. Audio is rendered in short blocks just ahead of playback by
- * `render(a, b)` (source seconds → mono Float32Array at 48 kHz), so changes are heard at once.
+ * `render(a, b)` (sample indices → a mono Float32Array, or [left, right], at 48 kHz), so changes
+ * are heard at once.
  */
 export class Player {
   constructor(render) {
@@ -182,13 +183,16 @@ export class Player {
   schedule() {
     const [a, b, fadeIn, fadeOut] = this.plan[this.cursor];
     const s = this.pos, e = Math.min(b, s + 1);
-    const y = this.render(Math.round(s * RATE), Math.round(e * RATE));
+    const r = this.render(Math.round(s * RATE), Math.round(e * RATE));
+    const chans = Array.isArray(r) ? r : [r], y = chans[0];
     const f = Math.round(0.006 * RATE);
-    if (fadeIn && s === a) for (let i = 0; i < Math.min(f, y.length); i++) y[i] *= i / f;
-    if (fadeOut && e === b) for (let i = 0; i < Math.min(f, y.length); i++) y[y.length - 1 - i] *= i / f;
+    for (const c of chans) {
+      if (fadeIn && s === a) for (let i = 0; i < Math.min(f, c.length); i++) c[i] *= i / f;
+      if (fadeOut && e === b) for (let i = 0; i < Math.min(f, c.length); i++) c[c.length - 1 - i] *= i / f;
+    }
     if (y.length) {
-      const buf = this.ctx.createBuffer(1, y.length, RATE);
-      buf.copyToChannel(y, 0);
+      const buf = this.ctx.createBuffer(chans.length, y.length, RATE);
+      chans.forEach((c, i) => buf.copyToChannel(c, i));
       const src = this.ctx.createBufferSource();
       src.buffer = buf;
       src.connect(this.out);

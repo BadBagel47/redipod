@@ -2,6 +2,7 @@
 import * as ort from '../../vendor/ort/ort.wasm.bundle.min.mjs';
 import { processChunk } from './chain.js';
 import { vadProbs } from './vad.js';
+import { lagWindows } from './lags.js';
 
 ort.env.wasm.numThreads = 1;
 ort.env.wasm.wasmPaths = { wasm: new URL('../../vendor/ort/ort-wasm-simd-threaded.wasm', import.meta.url).href };
@@ -32,8 +33,9 @@ onmessage = async ({ data: m }) => {
     const vadIn = v0.map((v, i) => Math.max(v, v1[i]));
     const zm = r.z[0].map((v, i) => (v + r.z[1][i]) * 0.5);
     const vadOut = await vadProbs(ort, s.vad, zm, 14);
-    const msg = { type: 'done', id: m.id, z0: r.z[0], z1: r.z[1], zs0: r.zs[0], zs1: r.zs[1], m: r.m, phiMax: r.phiMax, vadIn, vadOut };
-    postMessage(msg, [msg.z0.buffer, msg.z1.buffer, msg.zs0.buffer, msg.zs1.buffer, msg.m.buffer, msg.phiMax.buffer, vadIn.buffer, vadOut.buffer]);
+    const { k0: lagK0, win: lags } = lagWindows(x[0], x[1], m.a);
+    const msg = { type: 'done', id: m.id, z0: r.z[0], z1: r.z[1], zs0: r.zs[0], zs1: r.zs[1], m: r.m, phiMax: r.phiMax, vadIn, vadOut, lags, lagK0 };
+    postMessage(msg, [msg.z0.buffer, msg.z1.buffer, msg.zs0.buffer, msg.zs1.buffer, msg.m.buffer, msg.phiMax.buffer, vadIn.buffer, vadOut.buffer, lags.buffer]);
   } catch (err) {
     postMessage({ type: 'error', id: m.id, message: String(err && err.message || err) });
   }

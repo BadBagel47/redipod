@@ -11,6 +11,7 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 
 ## Nuläge
 
+- 2026-12-21: Original spelas i stereo som inspelat (B-022), eftersom monoblandningen av mickarna lät metallisk. Linjering av mickarna i det bearbetade ljudet finns men är avstängd tills användaren har lyssnat (F-023).
 - 2026-12-21: Kortkommandon (F-018) med egna tangenter och säkerhetskopia av inställningar. Appen flyttad till https://redipod.trythis.one/.
 - 2026-12-21: Studioljudet finns i webbappen (F-007, F-008, F-013). Den tunga delen körs en gång per inspelning i workers, den lätta delen medan man lyssnar. Original/Processed med samma ljudstyrka (B), tre reglage med mått, Advanced med musikskydd, To check-lista med lokala justeringar, automatisk slutpunkt. Beskrivning och kontrollmätningar: docs/plan.md, avsnittet om ljudkedjan i webbappen.
 - 2026-12-21: Projekt sparas i webbläsaren (F-009): projektlista på startsidan, autospar, säkerhetskopia (.redipod) som öppnas som en inspelning, byt namn, ta bort med Ångra, varningar för inspelningsproblem, senaste ljudinställningar och röstnamn återanvänds. Den tunga bearbetningen körs om när ett projekt öppnas.

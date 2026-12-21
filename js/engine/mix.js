@@ -84,6 +84,14 @@ function localAt(regions, t, key) {
   return v;
 }
 
+/** The recording as it is, one mic per side (no mixing, so no hollow sound from the mic delay). */
+export function renderOriginalStereo(snd, a, b) {
+  a = Math.max(0, a); b = Math.min(snd.length, b);
+  const L = new Float32Array(Math.max(0, b - a)), R = new Float32Array(L.length), s = snd.scale.x, [x0, x1] = snd.x;
+  for (let i = a; i < b; i++) { L[i - a] = x0[i] * s; R[i - a] = x1[i] * s; }
+  return [L, R];
+}
+
 /**
  * Render source samples [a, b) as one mono track at working level (normal speech near 0 dB).
  * snd: stems and grids from processing; st: global settings; regions: local adjustments.
@@ -103,7 +111,8 @@ export function renderRange(snd, a, b, st = DEFAULTS, regions = [], mode = 'proc
   const g = snd.grids, t0 = snd.t0 || 0;
   // Controls per 1 ms block
   const E = new Float32Array(nb), Kp = new Float32Array(nb), M = new Float32Array(nb), KEEP = new Float32Array(nb), V = new Float32Array(nb);
-  const GA = [new Float32Array(nb), new Float32Array(nb)];
+  const GA = [new Float32Array(nb), new Float32Array(nb)], AL = new Float32Array(nb), D1 = new Float32Array(nb), D2 = new Float32Array(nb);
+  const align = st.align === true && g.lag;   // off by default until a listening test says otherwise
   const bal = [st.balance / 2, -st.balance / 2];
   for (let j = 0; j < nb; j++) {
     const t = (A + j * B + B / 2) / SR + t0;
@@ -114,6 +123,11 @@ export function renderRange(snd, a, b, st = DEFAULTS, regions = [], mode = 'proc
     M[j] = m; KEEP[j] = Math.max(gridAt(g.keep, t, 0.01), mu);
     V[j] = gridAt(g.vad, t, 0.032);
     const dn = gridAt(g.dn, t, 0.05), share = 1 / (1 + Math.pow(10, -2 * dn / 10));
+    AL[j] = clip((dn + 3) / 6, 0, 1);
+    if (align) {
+      if (g.lag.L1) D1[j] = gridAt(g.lag.L1, t, 0.5);
+      if (g.lag.L2) D2[j] = gridAt(g.lag.L2, t, 0.5);
+    }
     for (let c = 0; c < 2; c++) {
       let gw = Math.max(Math.sqrt(c === 0 ? share : 1 - share), 0.12);
       gw = gw * (1 - m) + Math.max(gw, 0.35) * m;
@@ -121,9 +135,9 @@ export function renderRange(snd, a, b, st = DEFAULTS, regions = [], mode = 'proc
     }
   }
   const out = new Float64Array(n);
-  const y = new Float32Array(n);
+  const Y = [new Float32Array(n), new Float32Array(n)], GI = [new Float32Array(n), new Float32Array(n)];
   for (let c = 0; c < 2; c++) {
-    const x = snd.x[c], zs = snd.zs[c], z = snd.z[c], sx = snd.scale.x, sz = snd.scale.z;
+    const y = Y[c], x = snd.x[c], zs = snd.zs[c], z = snd.z[c], sx = snd.scale.x, sz = snd.scale.z;
     for (let i = 0; i < n; i++) {
       const j = (i / B) | 0, e = E[j], k = Kp[j], s = A + i;
       const xv = x[s] * sx, zsv = zs[s] * sz, zv = z[s] * sz;
@@ -132,11 +146,22 @@ export function renderRange(snd, a, b, st = DEFAULTS, regions = [], mode = 'proc
     }
     biquadRun(HP75, y, [0, 0, 0, 0]);
     for (const q of EQ[c]) biquadRun(q, y, [0, 0, 0, 0]);
-    const ga = GA[c];
+    const ga = GA[c], gi = GI[c];
     for (let i = 0; i < n; i++) {
       const p = i / B - 0.5, j = Math.max(0, Math.min(nb - 2, Math.floor(p))), f = clip(p - j, 0, 1);
-      out[i] += y[i] * (ga[j] + (ga[Math.min(nb - 1, j + 1)] - ga[j]) * f);
+      gi[i] = ga[j] + (ga[Math.min(nb - 1, j + 1)] - ga[j]) * f;
     }
+  }
+  // Mix with the other mic lined up in time to the voice that is speaking: mix A suits voice 1,
+  // mix B suits voice 2, and the two are crossfaded by who is speaking. The delays drift a little
+  // as people move, so they come from tracks and use fractional (interpolated) delays.
+  const [y0, y1] = Y, [g0, g1] = GI, last = n - 1;
+  const at = (y, p) => { if (p <= 0) return y[0]; if (p >= last) return y[last]; const k = Math.floor(p), f = p - k; return y[k] + (y[k + 1] - y[k]) * f; };
+  for (let i = 0; i < n; i++) {
+    const j = (i / B) | 0, w = AL[j], d1 = D1[j], d2 = D2[j];
+    const a = g0[i] * y0[i] + g1[i] * (d1 ? at(y1, i + d1) : y1[i]);
+    const b = g0[i] * (d2 ? at(y0, i + d2) : y0[i]) + g1[i] * y1[i];
+    out[i] = w * a + (1 - w) * b;
   }
   // Light 2:1 compression above +2 dB with look-ahead (laughter may be louder)
   const blockDb = (sig, sigma) => {
