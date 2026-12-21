@@ -19,7 +19,7 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 
 ## Nästa steg
 
-1. Användaren provar appen på sin Mac när Pages är påslaget: tid för bearbetning, minne, och om ljudet låter som v2-filen.
+1. Användaren provar appen på sin Mac: tid för bearbetning, minne, och om ljudet låter som v2-filen.
 2. Finjustera To check-listan efter användarens lyssning (antal och sorter).
 
 ## Decisions
