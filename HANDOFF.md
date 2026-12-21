@@ -15,7 +15,7 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 - 2026-12-21: Projekt sparas i webbläsaren (F-009): projektlista på startsidan, autospar, säkerhetskopia (.redipod) som öppnas som en inspelning, byt namn, ta bort med Ångra, varningar för inspelningsproblem, senaste ljudinställningar och röstnamn återanvänds. Den tunga bearbetningen körs om när ett projekt öppnas.
 - 2026-12-21: Helt avsnitt 1 kört i appen (headless Chromium, 2 workers på 2 långsamma kärnor): bearbetning 17,6 min, export 82 s. Exporten stämmer med ljudtestets v2-fil (korrelation 0,996–0,999, nivå inom 0,07 dB, samma längd). Exporten hamnade på −19,6 LUFS, nu justerad så att den landar på målet. Inte provat på användarens Mac.
 - tests/smoke.py klarar hela flödet med genererat ljud: studioljud, reglage, B, klipp, lokal justering, export mp3/wav, förval, projekt efter omladdning, säkerhetskopia, ta bort och ångra.
-- Ljudtestets prototyp ligger på branchen claude/sound-test ([wip], ska inte mergas).
+- Ljudtestets prototyp och skripten som kontrollerade webbversionen mot den (experiments/port-check) ligger på branchen claude/sound-test ([wip], ska inte mergas). Testljud från podden finns inte i repot.
 
 ## Nästa steg
 
