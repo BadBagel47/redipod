@@ -3,7 +3,7 @@
 Rules version: 1.18
 Inventory: 2026-12-20
 Project language: English (product text and README; default for new projects, the user has not chosen otherwise)
-Publishing method: GitHub Pages from main, root folder (https://badbagel47.github.io/redipod/). A push to main publishes.
+Publishing method: GitHub Pages from main, root folder (https://badbagel47.github.io/redipod/), once switched on by the user. Then a push to main publishes.
 
 ## Syfte
 
@@ -41,7 +41,7 @@ Användarens beslut 2026-12-20:
 
 ## One-time actions
 
-- GitHub Pages påslaget från main, rotmappen (2026-12-21).
+- GitHub Pages från main, rotmappen: väntar på användaren (2026-12-21). Agenten når inte Pages-inställningen via API och kan inte öppna github.io från sin miljö.
 
 - Secret scanning med push protection och Dependabot security updates: på (kontrollerat 2026-12-20).
 - Dependabot alerts: kunde inte läsas från agentens miljö 2026-12-20.
