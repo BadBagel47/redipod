@@ -1,0 +1,12 @@
+import fs from 'fs';
+import * as ort from '/home/claude/webtest/package/dist/ort.wasm.bundle.min.mjs';
+import { dfnEnhance } from '/home/claude/redipod/js/engine/dfn.js';
+ort.env.wasm.numThreads = 1; ort.env.wasm.wasmPaths = '/home/claude/webtest/package/dist/';
+const rd = (f) => { const b = fs.readFileSync(f); return new Float32Array(b.buffer, b.byteOffset, b.length / 4).slice(); };
+const D = '/home/claude/webtest/tmp/export/', opt = { executionProviders: ['wasm'], graphOptimizationLevel: 'all' };
+const s = { enc: await ort.InferenceSession.create(fs.readFileSync(D + 'enc.onnx'), opt), erb: await ort.InferenceSession.create(fs.readFileSync(D + 'erb_dec.onnx'), opt), df: await ort.InferenceSession.create(fs.readFileSync(D + 'df_dec.onnx'), opt) };
+const w = rd('w0.f32'); let pk = 0; for (const v of w) pk = Math.max(pk, Math.abs(v));
+const sc = 2.5;
+const win = +process.argv[2] || 1000;
+const y = await dfnEnhance(ort, s, w.map((v) => v * sc), 24, win, +process.argv[3] || 300);
+console.log('rss MB', Math.round(process.memoryUsage().rss/1e6)); fs.writeFileSync('js_ai0.f32', y.map((v) => v / sc));
