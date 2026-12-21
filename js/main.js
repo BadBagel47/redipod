@@ -7,6 +7,7 @@ import { processAll, speechEnd } from './engine/processing.js';
 import { findFlags, KIND_LABEL, KIND_HELP } from './engine/flags.js';
 import { measure, kBlocks, lufsOf } from './engine/measure.js';
 import * as store from './projects.js';
+import * as keys from './keys.js';
 
 const $ = (id) => document.getElementById(id);
 const nb = (s) => String(s).replace(/ /g, '\u00a0');
@@ -16,6 +17,7 @@ const app = {
   file: null, snd: null, an: null, edits: null, view: null, player: null, duration: 0,
   playhead: 0, voices: ['Voice 1', 'Voice 2'], presetId: presets.lastPresetId(), exporting: false,
   project: null, mode: 'processed', proc: { state: 'idle' }, flags: [], checked: new Set(), openKey: null, meas: null, abort: null,
+  curCheck: null, markIn: null,
 };
 
 // ------------------------------------------------------------------ helpers
@@ -64,6 +66,11 @@ function lastDefaults() {
 
 async function openFile(file) {
   if (!file) return;
+  if (/\.json$/i.test(file.name) || file.type === 'application/json') {
+    const msg = await restoreSettings(file);
+    toast(msg);
+    return;
+  }
   if (await store.isBackup(file)) {
     try {
       const p = await store.importBackup(file);
@@ -270,7 +277,7 @@ function startEditor(file, snd, an, project) {
   app.duration = snd.duration;
   app.an = an;
   app.playhead = 0;
-  app.flags = []; app.checked = new Set(); app.openKey = null; app.meas = null; app.measOrig = null;
+  app.flags = []; app.checked = new Set(); app.openKey = null; app.meas = null; app.measOrig = null; app.curCheck = null; app.markIn = null;
   app.mode = 'processed';
   if (app.player) app.player.stop();
   app.player = new Player(renderForPlayback);
@@ -548,7 +555,7 @@ function iconBtn(cls, label, svg, key) {
 function checkRow(it) {
   const li = document.createElement('li');
   const open = app.openKey === it.key, done = app.checked.has(it.key);
-  li.className = (open ? 'open ' : '') + (done ? 'done' : '');
+  li.className = (open ? 'open ' : '') + (done ? 'done ' : '') + (app.curCheck === it.key ? 'current' : '');
   li.dataset.key = it.key;
   const row = document.createElement('div');
   row.className = 'check-row';
@@ -963,6 +970,249 @@ async function doExport() {
   }
 }
 
+// ------------------------------------------------------------------ keyboard shortcuts (F-018)
+const kbd = (spec) => `<kbd>${keys.label(spec).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</kbd>`;
+const firstKey = (id) => keys.keysFor(id)[0];
+
+/** Move the playhead and keep it in view. */
+function jump(t) {
+  const { start, end } = app.edits.state;
+  t = Math.max(start, Math.min(end, t));
+  if (t >= end - 0.05 && app.player.playing) stopPlayback();
+  seek(t);
+  app.view.follow(t);
+}
+
+/** The checklist item the listener is at: the one last stepped to, if the playhead is still near it. */
+function currentCheck() {
+  const items = checkItems(), t = currentTime();
+  const cur = items.find((x) => x.key === app.curCheck);
+  if (cur && t >= cur.a - 1.5 && t <= cur.b + 3) return { items, cur, ref: cur.a };
+  const inside = items.find((x) => t >= x.a - 1.5 && t <= x.b + 0.5);
+  return { items, cur: inside || null, ref: inside ? inside.a : t };
+}
+
+function stepCheck(dir) {
+  if (!app.snd.ready) { toast('The list is ready when the studio sound is'); return; }
+  const { items, ref } = currentCheck();
+  const it = dir > 0 ? items.find((x) => x.a > ref + 0.01) : [...items].reverse().find((x) => x.a < ref - 0.01);
+  if (!it) { toast(dir > 0 ? 'No more places after this' : 'No places before this'); return; }
+  app.curCheck = it.key;
+  renderChecks();
+  $('checkList').querySelector(`li[data-key="${CSS.escape(it.key)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  listenAt(it);
+}
+
+function tickCheck() {
+  if (!app.snd.ready) return;
+  const { cur } = currentCheck();
+  if (!cur || cur.kind === 'custom') { toast('Go to a place in the list first'); return; }
+  const was = app.checked.has(cur.key);
+  was ? app.checked.delete(cur.key) : app.checked.add(cur.key);
+  app.curCheck = cur.key;
+  renderChecks(); scheduleSave();
+  toast(`${was ? 'Not ticked' : 'Ticked off'}: ${cur.label} at ${nb(fmtTime(cur.a))}`);
+}
+
+function markSelection(which) {
+  const t = currentTime(), sel = app.view.selection;
+  if (which === 'in') {
+    if (sel && t < sel[1] - 0.02) { app.view.setSelection([t, sel[1]]); return; }
+    app.markIn = t;
+    app.view.setSelection(null);
+    const out = firstKey('selOut');
+    toast(nb(`Selection starts at ${fmtTime(t, true)}`) + (out ? `. Press ${keys.label(out)} where it ends.` : ''));
+    return;
+  }
+  const a = sel ? sel[0] : app.markIn;
+  if (a == null || t <= a + 0.02) { const k = firstKey('selIn'); toast(k ? `Press ${keys.label(k)} where the selection starts first` : 'Mark where the selection starts first'); return; }
+  app.view.setSelection([a, t]);
+  app.markIn = null;
+}
+
+/** Run a shortcut's action. Returns false when it did nothing, so the browser can use the key. */
+function runAction(id) {
+  const ready = app.snd?.ready;
+  switch (id) {
+    case 'play': togglePlay(); break;
+    case 'toStart': jump(app.edits.state.start); break;
+    case 'toEnd': jump(app.edits.state.end); break;
+    case 'back': jump(currentTime() - 5); break;
+    case 'fwd': jump(currentTime() + 5); break;
+    case 'backLong': jump(currentTime() - 30); break;
+    case 'fwdLong': jump(currentTime() + 30); break;
+    case 'compare': if (!ready) return false; setMode(effectiveMode() === 'processed' ? 'original' : 'processed'); break;
+    case 'prevCheck': stepCheck(-1); break;
+    case 'nextCheck': stepCheck(1); break;
+    case 'tick': tickCheck(); break;
+    case 'selIn': markSelection('in'); break;
+    case 'selOut': markSelection('out'); break;
+    case 'cut': if (!app.view.selection) return false; cutSelection(); break;
+    case 'deselect': app.markIn = null; if (!app.view.selection) return false; app.view.setSelection(null); break;
+    case 'setStart': app.edits.setStart(currentTime()); break;
+    case 'setEnd': app.edits.setEnd(currentTime()); break;
+    case 'undo': undo(); break;
+    case 'redo': redo(); break;
+    case 'zoomIn': app.view.zoom(2); break;
+    case 'zoomOut': app.view.zoom(0.5); break;
+    case 'zoomAll': app.view.centerOn(app.duration / 2, Infinity); break;
+    case 'help': openKeys(); break;
+    default: return false;
+  }
+  return true;
+}
+
+const TIPS = {
+  playBtn: ['play', 'Play or pause'], setStartBtn: ['setStart', 'Set start here'], setEndBtn: ['setEnd', 'Set end here'],
+  zoomIn: ['zoomIn', 'Zoom in'], zoomOut: ['zoomOut', 'Zoom out'], undoBtn: ['undo', 'Undo'], redoBtn: ['redo', 'Redo'],
+  modeOriginal: ['compare', 'Original'], modeProcessed: ['compare', 'Processed'],
+};
+
+/** Tooltips and hint lines follow the user's own keys. */
+function syncKeyHints() {
+  for (const [el, [id, text]] of Object.entries(TIPS)) $(el).title = keys.hint(id, text);
+  const one = (id) => (firstKey(id) ? kbd(firstKey(id)) : '');
+  $('cutKeyHint').innerHTML = one('cut') || '<kbd>–</kbd>';
+  $('compareKeyHint').innerHTML = one('compare') || '<kbd>–</kbd>';
+  $('compareHint').style.visibility = firstKey('compare') ? '' : 'hidden';
+  const parts = [
+    [one('play'), 'play'],
+    [one('toStart') + one('toEnd'), 'start or end'],
+    [one('back') + one('fwd'), '5 s'],
+    [one('prevCheck') + one('nextCheck'), 'places to check'],
+  ].filter(([k]) => k).map(([k, t]) => `${k} ${t}`);
+  $('keysHint').innerHTML = parts.join(' · ') + (parts.length ? ' ·' : '');
+}
+
+let recording = null;   // { id, btn } while waiting for a key in the shortcuts dialog
+
+function openKeys() {
+  stopRecording();
+  $('keysMsg').hidden = true;
+  renderKeys();
+  $('keysDialog').showModal();
+}
+
+function keysMsg(text) { $('keysMsg').textContent = text; $('keysMsg').hidden = !text; }
+
+function renderKeys() {
+  const box = $('keysList');
+  box.replaceChildren(...keys.GROUPS.map((g, gi) => {
+    const div = document.createElement('div');
+    div.className = 'keys-group';
+    const h = Object.assign(document.createElement('div'), { className: 'overline', textContent: g });
+    div.append(h);
+    for (const a of keys.ACTIONS.filter((x) => x.group === gi)) {
+      const row = document.createElement('div');
+      row.className = 'key-row';
+      const name = Object.assign(document.createElement('span'), { textContent: a.label });
+      const chips = document.createElement('span');
+      chips.className = 'key-chips';
+      for (const spec of keys.keysFor(a.id)) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'key-chip';
+        b.setAttribute('aria-label', `Remove ${keys.label(spec)} from ${a.label}`);
+        b.innerHTML = kbd(spec) + '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+        b.onclick = () => { keys.removeKey(a.id, spec); keysMsg(''); renderKeys(); row.querySelector('.add')?.focus(); };
+        chips.append(b);
+      }
+      if (!keys.keysFor(a.id).length) chips.append(Object.assign(document.createElement('span'), { className: 'small muted', textContent: 'No key' }));
+      const add = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn-small add', textContent: 'Add key' });
+      add.setAttribute('aria-label', `Add a key for ${a.label}`);
+      add.dataset.action = a.id;
+      add.onclick = () => startRecording(a.id, add);
+      row.append(name, chips, add);
+      if (keys.isCustom(a.id)) {
+        const r = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn-small btn-quiet', textContent: 'Default' });
+        r.setAttribute('aria-label', `Default keys for ${a.label}`);
+        r.onclick = () => { keys.resetAction(a.id); keysMsg(''); renderKeys(); };
+        row.append(r);
+      }
+      div.append(row);
+    }
+    return div;
+  }));
+}
+
+function startRecording(id, btn) {
+  stopRecording();
+  recording = { id, btn };
+  btn.textContent = 'Press a key…';
+  btn.classList.add('recording');
+  keysMsg('Press the key you want. Esc cancels.');
+}
+function stopRecording() {
+  if (!recording) return;
+  const { btn } = recording;
+  recording = null;
+  btn.textContent = 'Add key';
+  btn.classList.remove('recording');
+}
+
+function onKeysDialogKey(e) {
+  if (!recording) return;
+  if (e.key === 'Tab') { stopRecording(); keysMsg(''); return; }
+  e.preventDefault(); e.stopPropagation();
+  if (e.key === 'Escape') { const b = recording.btn; stopRecording(); keysMsg(''); b.focus(); return; }
+  const spec = keys.specOf(e);
+  if (!spec) return;
+  const id = recording.id;
+  stopRecording();
+  const taken = keys.addKey(id, spec);
+  renderKeys();
+  $('keysList').querySelector(`.add[data-action="${id}"]`)?.focus();
+  keysMsg(taken.length ? `${keys.label(spec)} moved here from “${taken.map((a) => a.label).join('”, “')}”.` : '');
+}
+
+// Settings backup: shortcuts, own export presets and last-used sound settings, as one small file.
+function settingsBlob() {
+  const data = {
+    type: 'redipod-settings', version: 1, saved: new Date().toISOString(),
+    keys: keys.customKeys(), presets: presets.myPresets(), lastPreset: app.presetId, defaults: lastDefaults(),
+  };
+  return new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+}
+
+async function restoreSettings(file) {
+  try {
+    if (file.size > 1e6) throw new Error('too big');
+    const d = JSON.parse(await file.text());
+    if (d?.type !== 'redipod-settings') throw new Error('not a settings file');
+    keys.setCustom(d.keys || {});
+    const added = presets.mergeMine(d.presets);
+    if (d.defaults && typeof d.defaults === 'object' && !localStorage.getItem(DEFAULTS_KEY)) {
+      try { localStorage.setItem(DEFAULTS_KEY, JSON.stringify(d.defaults)); } catch (e) { /* ignore */ }
+    }
+    if (typeof d.lastPreset === 'string' && presets.findPreset(d.lastPreset).id === d.lastPreset) {
+      app.presetId = d.lastPreset; presets.rememberPreset(d.lastPreset); syncPresetLabel();
+    }
+    return `Settings restored: shortcuts${added ? ` and ${added} ${added === 1 ? 'preset' : 'presets'}` : ''}`;
+  } catch (err) {
+    console.error(err);
+    return 'This file is not a redipod settings backup';
+  }
+}
+
+function bindKeys() {
+  keys.onChange(syncKeyHints);
+  syncKeyHints();
+  $('keysBtn').addEventListener('click', openKeys);
+  const d = $('keysDialog');
+  d.addEventListener('keydown', onKeysDialogKey, true);
+  d.addEventListener('cancel', (e) => { if (recording) e.preventDefault(); });
+  d.addEventListener('close', stopRecording);
+  $('keysResetBtn').addEventListener('click', () => { keys.resetAll(); keysMsg('All shortcuts are back to the defaults.'); renderKeys(); });
+  $('settingsBackupBtn').addEventListener('click', () => { download(settingsBlob(), 'redipod-settings.json'); keysMsg('Settings backup downloaded. It holds your shortcuts and your own presets.'); });
+  $('settingsRestoreBtn').addEventListener('click', () => $('settingsFile').click());
+  $('settingsFile').addEventListener('change', async (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    keysMsg(await restoreSettings(f));
+    renderKeys();
+  });
+}
+
 // ------------------------------------------------------------------ wiring
 function bind() {
   $('fileInput').addEventListener('change', (e) => openFile(e.target.files[0]));
@@ -1014,25 +1264,21 @@ function bind() {
     renderExport();
   });
 
-  // Space plays, except on a button reached with the keyboard, where it presses the button.
+  // Space and Return press a button reached with the keyboard; otherwise they are shortcuts.
   let keyboardNav = false;
   window.addEventListener('pointerdown', () => { keyboardNav = false; }, true);
-  window.addEventListener('keydown', (e) => { if (e.key === 'Tab' || e.key.startsWith('Arrow')) keyboardNav = true; }, true);
+  window.addEventListener('keydown', (e) => { if (e.key === 'Tab') keyboardNav = true; }, true);
   window.addEventListener('keydown', (e) => {
     if (!app.snd || $('editorView').hidden || document.querySelector('dialog[open]')) return;
-    const typing = e.target.closest('input:not([type="range"]):not([type="checkbox"]), textarea, [contenteditable]');
-    if (typing) return;
-    const mod = e.metaKey || e.ctrlKey;
-    if (e.key === ' ' && !(keyboardNav && e.target.closest('button, a'))) { e.preventDefault(); togglePlay(); }
-    else if ((e.key === 'Delete' || e.key === 'Backspace') && app.view.selection) { e.preventDefault(); cutSelection(); }
-    else if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
-    else if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
-    else if (e.key === '+' || e.key === '=') app.view.zoom(2);
-    else if (e.key === '-' || e.key === '_') app.view.zoom(0.5);
-    else if (e.key === 'Escape') app.view.setSelection(null);
-    else if (e.key === 'Home') seek(app.edits.state.start);
-    else if ((e.key === 'b' || e.key === 'B') && !mod && app.snd.ready) setMode(effectiveMode() === 'processed' ? 'original' : 'processed');
+    const typing = e.target.closest('input:not([type="range"]):not([type="checkbox"]), textarea, select, [contenteditable]');
+    if (typing || e.isComposing) return;
+    const id = keys.actionFor(e);
+    if (!id) return;
+    if ((e.key === ' ' || e.key === 'Enter') && keyboardNav && e.target.closest('button, a, input')) return;
+    if (e.key.startsWith('Arrow') && e.target.closest('input[type="range"], [role="menu"]')) return;
+    if (runAction(id) !== false) e.preventDefault();
   });
+  bindKeys();
   window.addEventListener('beforeunload', (e) => {
     if (savePending && app.edits) { saveNow(); e.preventDefault(); e.returnValue = ''; }
   });

@@ -5,7 +5,13 @@ Bakgrund och ljudkrav: [docs/plan.md](docs/plan.md)
 
 ## Proposed runs
 
-Inga körförslag just nu. Nästa steg är att användaren provar appen på sin Mac.
+Prioriterat för: synliga fel först, sedan det som sparar mest väntan.
+
+- **A** – standardmodell, medel – Förvalskorten i Export
+  - B-019 – Korten får sin fulla höjd och raden bryts mellan värdena, inte mitt i
+- **B** – stark modell, hög – Spara bearbetningen – väntar på svar
+  - F-020 – Spara resultatet medan det blir klart, återuppta där det slutade, visa procent i projektlistan och ett sätt att frigöra utrymmet per projekt
+  - Fråga: Får sparad bearbetning ta ungefär 1,4 GB per timme ljud i webbläsaren? Rekommendation: ja, med ett val per projekt för att frigöra utrymmet (då bearbetas det om nästa gång).
 
 ## Open
 
@@ -13,9 +19,9 @@ Inga körförslag just nu. Nästa steg är att användaren provar appen på sin 
 |---|---|---|---|
 | D-001 | Hög | Pågår 2026-12-20, claude/sound-test | Välj metoder för eko, läckage och nivåer. Kontrollera licens för både kod och modellvikter (gratis, kommersiellt bruk, får spridas vidare). Bygg ett testflöde och prova det på fritt licensierat tal. |
 | D-002 | Hög | Pågår 2026-12-20, väntar på lyssning | Ljudtest på riktigt material enligt docs/plan.md. |
-| F-018 | Medel | Pågår 2026-12-21, claude/fervent-maxwell-fh84lo | Kortkommandon med vanliga tangenter (användaren godkände rekommendationerna 2026-12-21): Home/End, komma/punkt och Return till början/slut; ←/→ 5 s, Shift 30 s; ↑/↓ föregående/nästa i To check; C bocka av; I/O markering; S/E start-/slutpunkt; 0 hela avsnittet; ? lista. Inte Cmd+←/→ (bakåt/framåt i webbläsaren). Plus inställning för egna kortkommandon, som kan säkerhetskopieras. |
 | B-019 | Medel | Öppen | Förvalskorten i Export-fönstret trycks ihop så att andra raden klipps (Speech + music, Work file), och raden bryts så att ett värde hamnar ensamt. Skärmdump från användaren 2026-12-21. |
 | F-020 | Medel | Öppen | Spara den tunga bearbetningen så att ett projekt inte bearbetas om varje gång det öppnas, och så att en avbruten bearbetning kan återupptas. Visa hur många procent som är klart i projektlistan. Kostar diskutrymme i webbläsaren (ungefär 1,4 GB per timme ljud). Önskat av användaren 2026-12-21. |
+| B-021 | Låg | Öppen | Med testets genererade ljud landar MP3-exporten på −19,6 LUFS i stället för −19 (mätt med ffmpeg, 2026-12-21). Kontrollera om det gäller riktiga avsnitt också. |
 | D-003 | Hög | Klar 2026-12-21 | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
 
 ## Parkerat
@@ -28,6 +34,7 @@ Inga körförslag just nu. Nästa steg är att användaren provar appen på sin 
 
 ## Done
 
+- 2026-12-21: F-018 klar. Kortkommandon med vanliga tangenter: komma/Return/Home till början, punkt/End till slutet, ←/→ 5 s (Shift 30 s), ↑/↓ mellan ställena i To check med uppspelning strax före, C bockar av, I/O markering, S/E start- och slutpunkt, 0 hela avsnittet, ? visar alla. Egna tangenter i All shortcuts (lägg till, ta bort, standard), sparas i webbläsaren. Säkerhetskopia av inställningar (kortkommandon och egna förval) som fil, öppnas med Restore settings eller som en inspelning. Knapparna visar sitt kortkommando när man håller musen över dem.
 - 2026-12-21: F-010 klar. MIT-licens för appen (LICENSE), README, licenslista för allt som ingår (vendor/README.md) och CodeQL vid varje push. Delar från andra projekt behåller sina egna licenser.
 
 - 2026-12-21: F-009 klar. Projektlista på startsidan med status, öppna, byt namn, säkerhetskopia och ta bort med Ångra. Autospar i webbläsaren (originalfil och redigeringar). Senaste ljudinställningar och röstnamn används för nya projekt. Varningar för klippning, samma ljud i båda kanalerna, mono och mycket svag inspelning. Den tunga bearbetningen körs om när ett projekt öppnas.

@@ -39,7 +39,7 @@
     <h1>Drop a recording here</h1>
     <p>Stereo with one mic per channel works best. M4A, WAV or MP3. The sound stays on this computer.</p>
     <label class="btn btn-primary btn-lg" for="fileInput">Choose file</label>
-    <input id="fileInput" class="visually-hidden" type="file" accept="audio/*,.m4a,.wav,.mp3,.aac,.flac,.redipod">
+    <input id="fileInput" class="visually-hidden" type="file" accept="audio/*,.m4a,.wav,.mp3,.aac,.flac,.redipod,.json">
   </section>
   <section class="projects" id="projectsBox" aria-labelledby="projectsTitle" hidden>
     <div class="projects-head"><h2 id="projectsTitle">Projects</h2><span class="small muted num" id="storageNote">Saved in this browser</span></div>
@@ -87,7 +87,7 @@
         <canvas id="overviewCanvas" aria-hidden="true"></canvas>
         <div class="overview-box" id="overviewBox" aria-hidden="true"></div>
       </div>
-      <p class="hint">Drag across the waveform to select, then press <kbd>Delete</kbd> to cut. Drag the amber edges to trim. Click the strip below to jump.</p>
+      <p class="hint">Drag across the waveform to select, then press <span id="cutKeyHint"><kbd>Delete</kbd></span> to cut. Drag the amber edges to trim. Click the strip below to jump.</p>
     </section>
 
     <section class="card transport" aria-label="Playback">
@@ -100,7 +100,7 @@
         <button type="button" id="modeOriginal" aria-pressed="false">Original</button>
         <button type="button" id="modeProcessed" aria-pressed="true" disabled><span id="modeProcessedText">Processed</span></button>
       </div>
-      <span class="small muted" id="compareHint">Press <kbd>B</kbd> to switch</span>
+      <span class="small muted" id="compareHint">Press <span id="compareKeyHint"><kbd>B</kbd></span> to switch</span>
       <div class="spacer"></div>
       <div class="tool-group">
         <button class="btn" id="setStartBtn" type="button">Set start here</button>
@@ -133,7 +133,7 @@
           <button class="btn btn-small" id="resetSoundBtn" type="button">Reset sound settings</button>
         </div>
       </div>
-      <p class="hint keys"><kbd>Space</kbd> play · <kbd>B</kbd> original or processed · <kbd>⌘Z</kbd> undo · <kbd>+</kbd><kbd>−</kbd> zoom</p>
+      <p class="hint keys"><span id="keysHint"></span> <button class="link-btn" type="button" id="keysBtn" aria-haspopup="dialog">All shortcuts</button></p>
     </section>
   </div>
 
@@ -248,6 +248,28 @@
       <div class="spacer"></div>
       <button class="btn btn-quiet" value="cancel">Cancel</button>
       <button class="btn btn-primary" value="ok" id="promptOk">OK</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dialog keys-dialog" id="keysDialog" aria-labelledby="keysTitle">
+  <form method="dialog" class="dialog-inner">
+    <div class="dialog-head">
+      <h2 id="keysTitle">Keyboard shortcuts</h2>
+      <button class="btn btn-icon btn-quiet" value="close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="dialog-body column keys-body">
+      <p class="small muted">Shortcuts are off while you type in a text field. Click a key to remove it.</p>
+      <p class="export-note" id="keysMsg" aria-live="polite" hidden></p>
+      <div id="keysList"></div>
+    </div>
+    <div class="dialog-foot">
+      <button class="btn btn-small" type="button" id="settingsBackupBtn">Download settings backup</button>
+      <button class="btn btn-small" type="button" id="settingsRestoreBtn">Restore settings</button>
+      <input class="visually-hidden" type="file" id="settingsFile" accept=".json,application/json" tabindex="-1">
+      <div class="spacer"></div>
+      <button class="btn btn-small btn-quiet" type="button" id="keysResetBtn">Reset all</button>
+      <button class="btn btn-primary" value="close">Done</button>
     </div>
   </form>
 </dialog>

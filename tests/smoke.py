@@ -48,7 +48,7 @@ def main():
     url = f'http://127.0.0.1:{srv.server_address[1]}/'
     errors = []
     with sync_playwright() as p:
-        b = p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required'])
+        b = p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required'], **({'executable_path': os.environ['CHROMIUM']} if os.environ.get('CHROMIUM') else {}))
         ctx = b.new_context(accept_downloads=True)
         # Narrow screen: layout only
         page = ctx.new_page(); page.set_viewport_size({'width': 390, 'height': 844})
@@ -78,6 +78,51 @@ def main():
         page.keyboard.press('b')
         assert page.evaluate("document.querySelector('#modeOriginal').getAttribute('aria-pressed')") == 'true', 'B did not switch'
         page.keyboard.press('b')
+        # F-018: keyboard shortcuts
+        ph = lambda: page.evaluate('redipod.playhead')
+        page.keyboard.press('.')
+        assert abs(ph() - page.evaluate('redipod.edits.state.end')) < 0.01, ('end', ph())
+        page.keyboard.press(',')
+        assert abs(ph() - page.evaluate('redipod.edits.state.start')) < 0.01, ('start', ph())
+        page.keyboard.press('ArrowRight'); page.keyboard.press('Shift+ArrowRight'); page.keyboard.press('ArrowLeft')
+        assert abs(ph() - 30) < 0.01, ('arrows', ph())
+        page.keyboard.press('Enter')
+        assert abs(ph()) < 0.01, ('return', ph())
+        page.keyboard.press('ArrowRight'); page.keyboard.press('ArrowRight'); page.keyboard.press('i')
+        page.keyboard.press('ArrowRight'); page.keyboard.press('o')
+        assert page.evaluate('redipod.view.selection') == [10, 15], page.evaluate('redipod.view.selection')
+        page.keyboard.press('Escape')
+        assert page.evaluate('redipod.view.selection') is None
+        page.keyboard.press('0')
+        assert page.evaluate('[redipod.view.viewStart, redipod.view.viewEnd]') == [0, dur]
+        if page.evaluate('redipod.flags.length'):
+            page.keyboard.press(','); page.keyboard.press('ArrowDown')
+            key = page.evaluate('redipod.curCheck')
+            assert key and page.evaluate('redipod.player.playing')
+            page.keyboard.press('c')
+            assert page.evaluate(f'redipod.checked.has({json.dumps(key)})'), 'C did not tick'
+            page.keyboard.press('c'); page.keyboard.press(' ')
+        assert 'S' in page.get_attribute('#setStartBtn', 'title')
+        page.keyboard.press('?')
+        page.wait_for_selector('#keysDialog[open]')
+        page.wait_for_timeout(300); page.screenshot(path=os.path.join(tmp, 'keys.png'))
+        page.click('#keysList .add[data-action=setStart]'); page.keyboard.press('x')
+        assert 'X' in page.inner_text('#keysList'), 'new key not shown'
+        page.click('#keysList .add[data-action=setEnd]'); page.keyboard.press('x')
+        assert 'moved here' in page.inner_text('#keysMsg')
+        with page.expect_download() as dl:
+            page.click('#settingsBackupBtn')
+        settings = os.path.join(tmp, 'redipod-settings.json'); dl.value.save_as(settings)
+        assert json.load(open(settings))['keys']['setEnd'] == ['E', 'X']
+        page.click('#keysResetBtn')
+        page.set_input_files('#settingsFile', settings)
+        page.wait_for_function("document.querySelector('#keysMsg').textContent.includes('restored')")
+        page.keyboard.press('Escape')
+        page.wait_for_function("!document.querySelector('#keysDialog').open")
+        page.keyboard.press(','); page.keyboard.press('ArrowRight'); page.keyboard.press('x')
+        assert abs(page.evaluate('redipod.edits.state.end') - 5) < 0.01, 'restored key did not work'
+        page.keyboard.press('Control+z')
+        page.keyboard.press('?'); page.click('#keysResetBtn'); page.keyboard.press('Escape')
         # Sound controls: one undo step per slider move
         set_range(page, '#echoRange', 50)
         assert page.evaluate('redipod.edits.state.sound.echo') == 50

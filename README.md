@@ -18,14 +18,27 @@ Everything happens on your own computer. The recording is never uploaded.
 
 ## Keyboard
 
+Plain keys, and every one can be changed under **All shortcuts** (or press ?). A settings backup file keeps your own keys and export presets, for example when moving to another computer.
+
 | Key | Action |
 |---|---|
 | Space | Play / pause |
-| B | Switch between original and processed sound |
+| , or Return (Home) | Go to the start |
+| . (End) | Go to the end |
+| ← / → | Back / forward 5 seconds, with Shift 30 seconds |
+| ↑ / ↓ | Previous / next place to check, played from just before |
+| C | Tick off the place you are at |
+| I / O | Selection starts / ends here |
 | Delete | Cut the selection |
+| Esc | Clear the selection |
+| S / E | Set the start / end here |
+| B | Switch between original and processed sound |
 | Ctrl/⌘ + Z, Shift + Ctrl/⌘ + Z | Undo, redo |
 | + / − | Zoom |
+| 0 | Show the whole episode |
 | Ctrl/⌘ + scroll | Zoom around the pointer |
+
+Cmd + arrows are left to the browser, where they mean back and forward.
 
 ## How the sound is made
 
@@ -42,7 +55,7 @@ Steps 1–4 run once in background workers. Step 5 runs while you listen, so the
 
 No build step. Serve the folder with any static web server, for example `python3 -m http.server`, and open it in Chrome, Edge, Brave, Firefox or Safari.
 
-Test: `python3 tests/smoke.py [recording]` (needs Playwright with Chromium, numpy, soundfile and ffmpeg). Without an argument it generates a test recording.
+Test: `python3 tests/smoke.py [recording]` (needs Playwright with Chromium, numpy, soundfile and ffmpeg). Without an argument it generates a test recording. Set `CHROMIUM` to a Chromium binary to use that one instead of Playwright's own.
 
 ## Licence
 

@@ -51,3 +51,17 @@ export function describe(p) {
   ].join(' · ');
 }
 export const sameSettings = (a, b) => ['format', 'channels', 'kbps', 'lufs', 'silence'].every((k) => a[k] === b[k]);
+
+/** Add presets from a settings backup; ones already here (same id) are kept as they are. */
+export function mergeMine(list) {
+  if (!Array.isArray(list)) return 0;
+  const ok = list.filter((p) => p && typeof p.id === 'string' && typeof p.name === 'string' && ['mp3', 'wav'].includes(p.format)
+    && !mine.some((m) => m.id === p.id));
+  mine = [...mine, ...ok.map((p) => ({
+    id: p.id, name: p.name.slice(0, 40), format: p.format, channels: p.channels === 2 ? 2 : 1,
+    kbps: p.format === 'mp3' ? ([96, 128, 192].includes(p.kbps) ? p.kbps : 96) : null,
+    lufs: typeof p.lufs === 'number' ? p.lufs : null, silence: Math.max(0, Math.min(10, Number(p.silence) || 0)), music: !!p.music,
+  }))];
+  write(KEY, mine);
+  return ok.length;
+}
