@@ -3,7 +3,7 @@
 Rules version: 1.18
 Inventory: 2026-12-20
 Project language: English (product text and README; default for new projects, the user has not chosen otherwise)
-Publishing method: GitHub Pages from main, root folder (https://badbagel47.github.io/redipod/). A push to main publishes (on since 2026-12-21, checked in the cloud browser).
+Publishing method: GitHub Pages from main, root folder, at https://redipod.trythis.one/ (CNAME file in the repo; DNS owned by trythis-infra). A push to main publishes (on since 2026-12-21, checked in the cloud browser). The old address https://badbagel47.github.io/redipod/ should redirect once the custom domain is set.
 
 ## Syfte
 
@@ -45,6 +45,8 @@ Användarens beslut 2026-12-20:
 ## One-time actions
 
 - GitHub Pages från main, rotmappen: på (påslaget av användaren, kontrollerat 2026-12-21).
+- Egen adress redipod.trythis.one (2026-12-21): DNS klar (trythis-infra), CNAME-filen i repot. Väntar på att användaren sätter Custom domain och Enforce HTTPS i Pages-inställningarna; agenten når inte den inställningen.
+- Projekt sparas per adress i webbläsaren. Projekt sparade på den gamla adressen syns inte på den nya; flytta dem med säkerhetskopia (.redipod).
 
 - Secret scanning med push protection och Dependabot security updates: på (kontrollerat 2026-12-20).
 - Dependabot alerts: kunde inte läsas från agentens miljö 2026-12-20.

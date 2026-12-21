@@ -2,7 +2,7 @@
 
 Clean up, trim and export podcast recordings in the browser. Made for two people on clip-on mics, one mic per stereo channel, but any stereo or mono speech recording works.
 
-**Open the app:** https://badbagel47.github.io/redipod/
+**Open the app:** https://redipod.trythis.one/
 
 Everything happens on your own computer. The recording is never uploaded.
 
