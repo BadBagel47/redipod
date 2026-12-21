@@ -40,7 +40,7 @@ Användarens beslut 2026-12-20:
 - Ljudet utgår från versionen Mindre eko i ljudtest 3 (docs/plan.md).
 - Hellre eko än konstig röst, även i skratt.
 - Tystnaden i slutet ska vara helt tyst. Antal sekunder är inte bestämt, 2 används tills vidare.
-- Förval och projekt sparas i webbläsaren utan cookie-ruta (rekommendation 2026-12-21, F-009 byggd efter den; användarens svar på Q1 väntar).
+- Förval och projekt sparas i webbläsaren utan cookie-ruta, eftersom inget lämnar datorn (användarens beslut 2026-12-21).
 
 ## One-time actions
 
