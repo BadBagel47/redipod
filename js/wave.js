@@ -1,0 +1,378 @@
+// Waveform with zoom, trimming, selection and cuts, plus the whole-episode overview strip.
+import { RATE, BIN } from './audio.js';
+import { fmtTime } from './edits.js';
+
+const HANDLE_HIT = 12;
+const MIN_SPAN = 2;
+
+export class WaveView {
+  constructor(el, an, edits, duration, hooks) {
+    Object.assign(this, el);
+    this.an = an;
+    this.edits = edits;
+    this.duration = duration;
+    this.hooks = hooks;
+    this.fold = false;
+    this.selection = null;
+    this.drag = null;
+    this.playhead = 0;
+    this.viewStart = 0;
+    this.viewEnd = duration;
+    this.readColors();
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { this.readColors(); this.draw(); });
+    new ResizeObserver(() => this.draw()).observe(this.wrap);
+    this.bindMain();
+    this.bindOverview();
+  }
+
+  readColors() {
+    const cs = getComputedStyle(document.documentElement);
+    const v = (n) => cs.getPropertyValue(n).trim();
+    this.col = { v1: v('--voice-1'), v2: v('--voice-2'), shade: v('--shade'), accent: v('--accent'), cut: v('--cut'),
+      cutSoft: v('--cut-soft'), playhead: v('--playhead'), muted: v('--muted'), line: v('--line-strong') };
+  }
+
+  // Axis: the source timeline, with cuts left out when folded.
+  hidden() { return this.fold ? this.edits.state.cuts : []; }
+  axisLength() { return this.duration - this.hidden().reduce((s, [a, b]) => s + b - a, 0); }
+  toAxis(t) {
+    let off = 0;
+    for (const [a, b] of this.hidden()) {
+      if (t >= b) off += b - a;
+      else if (t > a) return a - off;
+      else break;
+    }
+    return t - off;
+  }
+  toSource(x) {
+    let t = x;
+    for (const [a, b] of this.hidden()) {
+      if (t >= a) t += b - a;
+      else break;
+    }
+    return Math.min(this.duration, t);
+  }
+
+  setFold(on) {
+    const mid = this.toSource((this.viewStart + this.viewEnd) / 2), span = this.viewEnd - this.viewStart;
+    this.fold = on;
+    this.centerOn(mid, span);
+  }
+  centerOn(t, span = this.viewEnd - this.viewStart) {
+    const len = this.axisLength();
+    span = Math.max(MIN_SPAN, Math.min(len, span));
+    let s = this.toAxis(t) - span / 2;
+    s = Math.max(0, Math.min(len - span, s));
+    this.viewStart = s; this.viewEnd = s + span;
+    this.draw();
+  }
+  zoom(factor, anchorX = null) {
+    const span = this.viewEnd - this.viewStart, len = this.axisLength();
+    const ns = Math.max(MIN_SPAN, Math.min(len, span / factor));
+    const ax = anchorX == null ? this.toAxis(this.playhead) : anchorX;
+    const rel = span ? (ax - this.viewStart) / span : 0.5;
+    let s = ax - rel * ns;
+    s = Math.max(0, Math.min(len - ns, s));
+    this.viewStart = s; this.viewEnd = s + ns;
+    this.draw();
+  }
+  pan(dAxis) {
+    const span = this.viewEnd - this.viewStart, len = this.axisLength();
+    const s = Math.max(0, Math.min(len - span, this.viewStart + dAxis));
+    this.viewStart = s; this.viewEnd = s + span;
+    this.draw();
+  }
+  follow(t) {
+    const a = this.toAxis(t), span = this.viewEnd - this.viewStart;
+    if (a > this.viewEnd - span * 0.02 || a < this.viewStart) this.centerOn(this.toSource(a + span * 0.45), span);
+  }
+
+  xToAxis(x) { return this.viewStart + (x / this.wrap.clientWidth) * (this.viewEnd - this.viewStart); }
+  axisToX(a) { return ((a - this.viewStart) / (this.viewEnd - this.viewStart)) * this.wrap.clientWidth; }
+  xToTime(x) { return this.toSource(this.xToAxis(x)); }
+  timeToX(t) { return this.axisToX(this.toAxis(t)); }
+
+  setSelection(sel) {
+    this.selection = sel && sel[1] - sel[0] >= 0.02 ? sel : null;
+    this.draw();
+    this.hooks.onSelection?.(this.selection);
+  }
+
+  // ------------------------------------------------------------ drawing
+  sizeCanvas(c, w, h) {
+    const dpr = window.devicePixelRatio || 1;
+    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
+      c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+    }
+    const g = c.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return g;
+  }
+
+  barHeight(a) {
+    if (a <= 0) return 0;
+    const db = 20 * Math.log10(a);
+    return Math.max(0, Math.min(1, (db + 54) / 54));
+  }
+
+  draw() {
+    if (this.pending) return;
+    this.pending = requestAnimationFrame(() => { this.pending = 0; this.paint(); });
+  }
+
+  paint() {
+    const w = this.wrap.clientWidth, h = this.wrap.clientHeight;
+    if (!w || !h) return;
+    const g = this.sizeCanvas(this.canvas, w, h);
+    g.clearRect(0, 0, w, h);
+    const { peakL, peakR, voiceBias, stereo } = this.an;
+    const mid = h / 2, half = h / 2 - 10;
+    const spp = (this.viewEnd - this.viewStart) / w;
+    const barW = spp * RATE / BIN < 1 ? Math.max(1, Math.floor((BIN / RATE) / spp) - 1) : 1;
+    const step = Math.max(1, barW + (barW > 1 ? 1 : 0));
+    const runs = { v1: [], v2: [] };
+    for (let x = 0; x < w; x += step) {
+      const t0 = this.xToTime(x), t1 = this.xToTime(x + step);
+      const i0 = Math.floor(t0 * RATE / BIN), i1 = Math.max(i0 + 1, Math.ceil(t1 * RATE / BIN));
+      let l = 0, r = 0;
+      for (let i = i0; i < i1 && i < peakL.length; i++) { if (peakL[i] > l) l = peakL[i]; if (peakR[i] > r) r = peakR[i]; }
+      const amp = Math.max(l, r);
+      const bh = Math.max(1, this.barHeight(amp) * half);
+      (!stereo || l >= r / voiceBias ? runs.v1 : runs.v2).push(x, mid - bh, barW, bh * 2);
+    }
+    for (const [k, list] of Object.entries(runs)) {
+      g.fillStyle = this.col[k];
+      g.beginPath();
+      for (let i = 0; i < list.length; i += 4) g.rect(list[i], list[i + 1], list[i + 2], list[i + 3]);
+      g.fill();
+    }
+
+    const { start, end } = this.edits.state;
+    const ts = this.dragValue('start') ?? start, te = this.dragValue('end') ?? end;
+    // Trimmed parts
+    g.fillStyle = this.col.shade;
+    const xs = this.timeToX(ts), xe = this.timeToX(te);
+    if (xs > 0) g.fillRect(0, 0, xs, h);
+    if (xe < w) g.fillRect(xe, 0, w - xe, h);
+    // Cuts (shown mode)
+    if (!this.fold) {
+      for (const c of this.edits.activeCuts()) {
+        const a = this.timeToX(c.a), b = this.timeToX(c.b);
+        if (b < 0 || a > w) continue;
+        g.fillStyle = this.col.shade;
+        g.fillRect(a, 0, b - a, h);
+        g.save();
+        g.beginPath(); g.rect(a, 0, b - a, h); g.clip();
+        g.strokeStyle = this.col.cut; g.globalAlpha = 0.35; g.lineWidth = 2;
+        for (let d = -h; d < b - a + h; d += 12) { g.beginPath(); g.moveTo(a + d, h); g.lineTo(a + d + h, 0); g.stroke(); }
+        g.restore();
+        g.fillStyle = this.col.cut;
+        g.fillRect(a - 1, 0, 2, h); g.fillRect(b - 1, 0, 2, h);
+      }
+    }
+    // Selection
+    if (this.selection) {
+      const a = this.timeToX(this.selection[0]), b = this.timeToX(this.selection[1]);
+      g.fillStyle = this.col.accent; g.globalAlpha = 0.18; g.fillRect(a, 0, b - a, h); g.globalAlpha = 1;
+      g.fillRect(a - 1, 0, 2, h); g.fillRect(b - 1, 0, 2, h);
+    }
+    // Trim handles
+    g.fillStyle = this.col.accent;
+    for (const x of [xs, xe]) {
+      if (x < -4 || x > w + 4) continue;
+      g.fillRect(x - 1.5, 0, 3, h);
+      const tab = x === xs ? x : x - 10;
+      g.beginPath(); g.roundRect(tab, mid - 22, 10, 44, 4); g.fill();
+    }
+    // Playhead
+    const px = this.timeToX(this.playhead);
+    if (px >= 0 && px <= w) { g.fillStyle = this.col.playhead; g.fillRect(px - 1, 0, 2, h); }
+
+    this.paintOverlay(w);
+    this.paintRuler(w);
+    this.paintOverview();
+  }
+
+  paintOverlay(w) {
+    const o = this.overlay;
+    o.replaceChildren();
+    const place = (el, x, minRight = 120) => { el.style.left = Math.max(4, Math.min(w - minRight, x + 6)) + 'px'; o.append(el); };
+    if (!this.fold) {
+      for (const c of this.edits.activeCuts()) {
+        const a = this.timeToX(c.a), b = this.timeToX(c.b);
+        if (b < 0 || a > w) continue;
+        const chip = document.createElement('div');
+        chip.className = 'chip chip-cut';
+        chip.innerHTML = `<span>Cut <span class="num">${fmtTime(c.b - c.a)}</span></span><button type="button">Restore</button>`;
+        chip.querySelector('button').onclick = () => this.hooks.onRestoreCut(c.i);
+        chip.querySelector('button').setAttribute('aria-label', `Restore cut at ${fmtTime(c.a)}`);
+        place(chip, a, 150);
+      }
+    } else {
+      for (const c of this.edits.activeCuts()) {
+        const x = this.timeToX(c.a);
+        if (x < -20 || x > w + 20) continue;
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'fold-mark';
+        b.setAttribute('aria-label', `Folded cut at ${fmtTime(c.a)}, ${fmtTime(c.b - c.a)} long. Show cuts`);
+        b.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1L20 20M8.1 15.9L20 4"/></svg>' + `<span class="num">${fmtTime(c.b - c.a)}</span>`;
+        b.style.left = x + 'px';
+        b.onclick = () => this.hooks.onUnfold(c.a);
+        o.append(b);
+      }
+    }
+    if (this.selection && !this.drag) {
+      const chip = document.createElement('div');
+      chip.className = 'chip chip-sel';
+      const len = this.selection[1] - this.selection[0];
+      chip.innerHTML = `<span class="num">${fmtTime(len, len < 60)}</span><button type="button">Cut</button>`;
+      chip.querySelector('button').onclick = () => this.hooks.onCut();
+      chip.querySelector('button').setAttribute('aria-label', 'Cut the selected part');
+      place(chip, this.timeToX(this.selection[0]), 130);
+      chip.style.top = 'auto'; chip.style.bottom = '8px';
+    }
+  }
+
+  paintRuler(w) {
+    const span = this.viewEnd - this.viewStart;
+    const steps = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800];
+    const stepS = steps.find((s) => span / s <= Math.max(3, Math.floor(w / 90))) || 3600;
+    const first = Math.ceil(this.viewStart / stepS) * stepS;
+    const frag = [];
+    for (let a = first; a <= this.viewEnd + 1e-6; a += stepS) {
+      const x = this.axisToX(a);
+      if (x < 16 || x > w - 16) continue;
+      frag.push(`<span style="left:${x}px">${fmtTime(this.toSource(a))}</span>`);
+    }
+    this.ruler.innerHTML = frag.join('');
+  }
+
+  paintOverview() {
+    const w = this.overviewWrap.clientWidth, h = this.overviewWrap.clientHeight;
+    if (!w) return;
+    const g = this.sizeCanvas(this.overview, w, h);
+    g.clearRect(0, 0, w, h);
+    const d = this.duration, { peakL, peakR, voiceBias, stereo } = this.an;
+    const per = peakL.length / w;
+    g.globalAlpha = 0.6;
+    for (let x = 0; x < w; x++) {
+      let l = 0, r = 0;
+      for (let i = Math.floor(x * per), e = Math.floor((x + 1) * per); i < e; i++) { if (peakL[i] > l) l = peakL[i]; if (peakR[i] > r) r = peakR[i]; }
+      const bh = Math.max(1, this.barHeight(Math.max(l, r)) * (h / 2 - 4));
+      g.fillStyle = !stereo || l >= r / voiceBias ? this.col.v1 : this.col.v2;
+      g.fillRect(x, h / 2 - bh, 1, bh * 2);
+    }
+    g.globalAlpha = 1;
+    const { start, end } = this.edits.state;
+    g.fillStyle = this.col.shade;
+    g.fillRect(0, 0, (start / d) * w, h);
+    g.fillRect((end / d) * w, 0, w - (end / d) * w, h);
+    g.fillStyle = this.col.accent;
+    g.fillRect((start / d) * w - 1, 0, 2, h); g.fillRect((end / d) * w - 1, 0, 2, h);
+    g.fillStyle = this.col.cut;
+    for (const c of this.edits.activeCuts()) g.fillRect((c.a / d) * w, 0, Math.max(3, ((c.b - c.a) / d) * w), h);
+    g.fillStyle = this.col.playhead;
+    g.fillRect((this.playhead / d) * w - 1, 0, 2, h);
+    const s = this.toSource(this.viewStart), e = this.toSource(this.viewEnd);
+    this.overviewBox.style.left = (s / d) * 100 + '%';
+    this.overviewBox.style.width = Math.max(1.2, ((e - s) / d) * 100) + '%';
+  }
+
+  // ------------------------------------------------------------ interaction
+  dragValue(kind) { return this.drag && this.drag.kind === kind ? this.drag.value : null; }
+
+  hitHandle(x) {
+    const xs = this.timeToX(this.edits.state.start), xe = this.timeToX(this.edits.state.end);
+    if (Math.abs(x - xe) <= HANDLE_HIT) return 'end';
+    if (Math.abs(x - xs) <= HANDLE_HIT) return 'start';
+    return null;
+  }
+
+  bindMain() {
+    const el = this.wrap;
+    const localX = (e) => e.clientX - el.getBoundingClientRect().left;
+    el.addEventListener('pointermove', (e) => {
+      if (this.drag) return;
+      el.style.cursor = this.hitHandle(localX(e)) ? 'ew-resize' : '';
+    });
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || e.target.closest('button')) return;
+      const x = localX(e), handle = this.hitHandle(x);
+      el.setPointerCapture(e.pointerId);
+      this.drag = handle
+        ? { kind: handle, value: this.xToTime(x), x0: x }
+        : { kind: 'select', anchor: this.xToTime(x), x0: x, moved: false };
+      e.preventDefault();
+    });
+    el.addEventListener('pointermove', (e) => {
+      const d = this.drag;
+      if (!d) return;
+      const x = Math.max(0, Math.min(el.clientWidth, localX(e)));
+      if (d.kind === 'select') {
+        if (!d.moved && Math.abs(x - d.x0) < 4) return;
+        d.moved = true;
+        const t = this.xToTime(x);
+        this.selection = [Math.min(d.anchor, t), Math.max(d.anchor, t)];
+      } else {
+        d.value = this.xToTime(x);
+      }
+      this.draw();
+    });
+    const end = (e) => {
+      const d = this.drag;
+      if (!d) return;
+      this.drag = null;
+      if (d.kind === 'select') {
+        if (!d.moved) { this.setSelection(null); this.hooks.onSeek(d.anchor); }
+        else this.setSelection(this.selection);
+      } else if (d.kind === 'start') this.hooks.onTrim('start', d.value);
+      else if (d.kind === 'end') this.hooks.onTrim('end', d.value);
+      this.draw();
+    };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', () => { this.drag = null; this.draw(); });
+    el.addEventListener('wheel', (e) => {
+      const span = this.viewEnd - this.viewStart;
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        this.zoom(Math.exp(-e.deltaY * 0.01), this.xToAxis(localX(e)));
+      } else if (span < this.axisLength() - 1e-6) {
+        const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+        if (!dx) return;
+        e.preventDefault();
+        this.pan((dx / el.clientWidth) * span);
+      }
+    }, { passive: false });
+  }
+
+  bindOverview() {
+    const el = this.overviewWrap;
+    const t = (e) => ((e.clientX - el.getBoundingClientRect().left) / el.clientWidth) * this.duration;
+    let drag = null;
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      el.setPointerCapture(e.pointerId);
+      if (e.target === this.overviewBox) {
+        drag = { t0: t(e), a0: this.viewStart };
+        this.overviewBox.style.cursor = 'grabbing';
+      } else {
+        const tt = Math.max(0, Math.min(this.duration, t(e)));
+        this.centerOn(tt);
+        this.hooks.onSeek(tt);
+        drag = { t0: tt, a0: this.viewStart };
+      }
+      e.preventDefault();
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const dt = t(e) - drag.t0;
+      const span = this.viewEnd - this.viewStart, len = this.axisLength();
+      const s = Math.max(0, Math.min(len - span, drag.a0 + dt));
+      this.viewStart = s; this.viewEnd = s + span;
+      this.draw();
+    });
+    const up = () => { drag = null; this.overviewBox.style.cursor = ''; };
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+  }
+}

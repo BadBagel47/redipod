@@ -3,7 +3,7 @@
 Rules version: 1.18
 Inventory: 2026-12-20
 Project language: English (product text and README; default for new projects, the user has not chosen otherwise)
-Publishing method: none yet, depends on the platform choice (D-003)
+Publishing method: GitHub Pages from main, root folder (https://badbagel47.github.io/redipod/). A push to main publishes.
 
 ## Syfte
 
@@ -11,15 +11,15 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 
 ## Nuläge
 
-- 2026-12-20: Repot var tomt (inga commits, branches, issues eller pull requests). Planen från chatten är inlagd. Ingen appkod finns.
-- 2026-12-20: Ljudtest på sex korta ställen ur två avsnitt. Varianter skickade till användaren i chatten, väntar på bedömning. Prototypen ligger på branchen claude/sound-test ([wip], ska inte mergas som den är).
+- 2026-12-21: Webbappen finns (F-004, F-005, F-006, F-014, delvis F-013): öppna fil, ljudvåg med färg per röst, zoom och översikt, klipp med ångra och Show/Fold, export till mp3/wav med förval. Ingen ljudbearbetning än. Ingen byggprocess: vanliga filer i index.html, css/, js/, vendor/.
+- 2026-12-21: Testat i headless Chromium med genererat ljud och med ett riktigt avsnitt på 31 min (tests/smoke.py). Inte provat på användarens dator.
+- Ljudtestets prototyp ligger på branchen claude/sound-test ([wip], ska inte mergas). Vald ljudversion: docs/plan.md.
 
 ## Nästa steg
 
-1. D-002: ljudversion vald. Användaren lyssnar på hela avsnitt ett, därefter provas fyra avsnitt till.
-2. D-001: DeepFilterNet provas i omgång 2 (användaren godkände nedladdningen 2026-12-20). Räcker det inte: jämför fler gratis ekometoder. Hugging Face nås inte från agentens miljö.
-3. D-003: prova om kedjan går att köra i webbläsare (hastighet och minne) innan plattformen beslutas av användaren.
-4. Därefter bygge, se BACKLOG.md.
+1. F-007, F-008: flytta ljudkedjan (WPE, DeepFilterNet via onnxruntime-web, nivåer, mix) till webbläsaren, i workers. Webbtestets kod finns på claude/sound-test under experiments/web-test.
+2. F-013: automatisk slutpunkt med taldetektering.
+3. F-009, F-010: projektlista, säkerhetskopia, licens.
 
 ## Decisions
 
@@ -40,6 +40,8 @@ Användarens beslut 2026-12-20:
 - Tystnaden i slutet ska vara helt tyst. Antal sekunder är inte bestämt, 2 används tills vidare.
 
 ## One-time actions
+
+- GitHub Pages påslaget från main, rotmappen (2026-12-21).
 
 - Secret scanning med push protection och Dependabot security updates: på (kontrollerat 2026-12-20).
 - Dependabot alerts: kunde inte läsas från agentens miljö 2026-12-20.

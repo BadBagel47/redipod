@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>redipod – podcast sound cleanup</title>
+<meta name="description" content="Trim, clean up and export podcast recordings. Everything runs in your browser.">
+<meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121417" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/app.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="./" aria-label="redipod, start">
+    <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2M7 8v8M11 4v16M15 7v10M19 10v4"/></svg>
+    <span>redipod</span>
+  </a>
+  <div class="file-info" id="fileInfo" hidden>
+    <span class="file-name" id="fileName"></span>
+    <span class="muted num" id="fileLength"></span>
+  </div>
+  <div class="spacer"></div>
+  <div class="top-actions" id="topActions" hidden>
+    <button class="btn btn-quiet" id="newFileBtn" type="button">Open another</button>
+    <button class="btn btn-field" id="presetBtn" type="button" aria-haspopup="dialog">
+      <span id="presetLabel">Speech</span>
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    <button class="btn btn-primary" id="exportBtn" type="button" aria-haspopup="dialog">Export</button>
+  </div>
+</header>
+
+<main id="startView" class="start">
+  <section class="drop" id="dropZone">
+    <svg class="drop-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
+    <h1>Drop a recording here</h1>
+    <p>Stereo with one mic per channel works best. M4A, WAV or MP3. The sound stays on this computer.</p>
+    <label class="btn btn-primary btn-lg" for="fileInput">Choose file</label>
+    <input id="fileInput" class="visually-hidden" type="file" accept="audio/*,.m4a,.wav,.mp3,.aac,.flac">
+  </section>
+  <section class="loading" id="loadingCard" hidden aria-live="polite">
+    <div class="muted" id="loadingFile"></div>
+    <h2>Getting the recording ready</h2>
+    <div class="bar" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" id="loadingBar"><div class="bar-fill" id="loadingFill"></div></div>
+    <ol class="steps" id="loadingSteps">
+      <li data-step="read">Reading the file</li>
+      <li data-step="draw">Drawing the waveform</li>
+      <li data-step="measure">Measuring loudness</li>
+    </ol>
+    <p class="error" id="loadingError" hidden></p>
+    <button class="btn" id="loadingBack" type="button" hidden>Choose another file</button>
+  </section>
+</main>
+
+<main id="editorView" class="editor" hidden>
+  <div class="editor-main">
+    <section class="card wave-card" aria-label="Waveform">
+      <div class="wave-toolbar">
+        <div class="legend" id="legend"></div>
+        <div class="spacer"></div>
+        <div class="tool-group">
+          <button class="btn btn-icon" id="zoomOut" type="button" aria-label="Zoom out"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+          <button class="btn btn-icon" id="zoomIn" type="button" aria-label="Zoom in"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        </div>
+        <div class="segmented" role="group" aria-label="How cuts are shown">
+          <span class="seg-label">Cuts</span>
+          <button type="button" id="cutsShow" aria-pressed="true">Show</button>
+          <button type="button" id="cutsFold" aria-pressed="false">Fold</button>
+        </div>
+      </div>
+      <div class="wave-wrap" id="waveWrap">
+        <canvas id="waveCanvas" role="img" aria-label="Waveform of the recording"></canvas>
+        <div class="wave-overlay" id="waveOverlay"></div>
+      </div>
+      <div class="ruler num" id="ruler" aria-hidden="true"></div>
+      <div class="overview-wrap" id="overviewWrap">
+        <canvas id="overviewCanvas" aria-hidden="true"></canvas>
+        <div class="overview-box" id="overviewBox" aria-hidden="true"></div>
+      </div>
+      <p class="hint">Drag across the waveform to select, then press <kbd>Delete</kbd> to cut. Drag the amber edges to trim. Click the strip below to jump.</p>
+    </section>
+
+    <section class="card transport" aria-label="Playback">
+      <button class="play" id="playBtn" type="button" aria-label="Play">
+        <svg class="icon icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg>
+        <svg class="icon icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3v14H7zM14 5h3v14h-3z"/></svg>
+      </button>
+      <div class="clock num"><span id="clockNow">0:00</span> <span class="muted">/ <span id="clockTotal">0:00</span></span></div>
+      <div class="spacer"></div>
+      <div class="tool-group">
+        <button class="btn" id="setStartBtn" type="button">Set start here</button>
+        <button class="btn" id="setEndBtn" type="button">Set end here</button>
+      </div>
+      <p class="hint keys"><kbd>Space</kbd> play · <kbd>⌘Z</kbd> undo · <kbd>+</kbd><kbd>−</kbd> zoom</p>
+    </section>
+  </div>
+
+  <aside class="editor-side">
+    <section class="card" aria-labelledby="editsTitle">
+      <div class="card-head">
+        <h2 id="editsTitle">Edits</h2>
+        <div class="tool-group">
+          <button class="btn btn-icon" id="undoBtn" type="button" aria-label="Undo" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button>
+          <button class="btn btn-icon" id="redoBtn" type="button" aria-label="Redo" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></svg></button>
+        </div>
+      </div>
+      <ul class="edits" id="editsList"></ul>
+      <div class="summary num" id="editsSummary"></div>
+    </section>
+    <section class="card" aria-labelledby="levelsTitle">
+      <h2 id="levelsTitle">Levels</h2>
+      <div class="level-row"><span>Loudness</span><b class="num" id="lvlLoud">–</b></div>
+      <div class="meter" aria-hidden="true"><div class="meter-fill" id="lvlFill"></div><div class="meter-target" id="lvlTarget"></div></div>
+      <p class="small muted" id="lvlNote"></p>
+      <div class="level-row"><span>Highest peak</span><b class="num" id="lvlPeak">–</b></div>
+      <div class="level-row" id="lvlVoicesRow"><span>Voice difference</span><b class="num" id="lvlVoices">–</b></div>
+      <p class="small muted">Measured on the parts you keep, before export adjusts the level.</p>
+    </section>
+  </aside>
+</main>
+
+<dialog class="dialog export" id="exportDialog" aria-labelledby="exportTitle">
+  <form method="dialog" class="dialog-inner" id="exportForm">
+    <div class="dialog-head">
+      <h2 id="exportTitle">Export</h2>
+      <button class="btn btn-icon btn-quiet" value="cancel" formnovalidate aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="dialog-body">
+      <div class="preset-col">
+        <div class="overline">Presets</div>
+        <div class="preset-list" id="builtinPresets"></div>
+        <div class="overline" id="myPresetsTitle">My presets</div>
+        <div class="preset-list" id="myPresets"></div>
+        <div class="undo-row" id="presetUndo" hidden><span id="presetUndoText"></span><button class="btn btn-small" type="button" id="presetUndoBtn">Undo</button></div>
+      </div>
+      <div class="settings-col">
+        <div class="settings-head"><h3 id="presetName">Speech</h3><span class="badge" id="changedBadge" hidden>Changed</span></div>
+        <div class="setting"><span class="setting-label" id="lblFmt">Format</span>
+          <div class="segmented" role="group" aria-labelledby="lblFmt" data-key="format">
+            <button type="button" data-val="mp3">MP3</button><button type="button" data-val="wav">WAV</button>
+          </div><span class="setting-help" id="helpFmt"></span></div>
+        <div class="setting"><span class="setting-label" id="lblCh">Channels</span>
+          <div class="segmented" role="group" aria-labelledby="lblCh" data-key="channels">
+            <button type="button" data-val="1">Mono</button><button type="button" data-val="2">Stereo</button>
+          </div><span class="setting-help" id="helpCh"></span></div>
+        <div class="setting" id="rowRate"><span class="setting-label" id="lblRate">Quality</span>
+          <div class="segmented" role="group" aria-labelledby="lblRate" data-key="kbps">
+            <button type="button" data-val="96">96&nbsp;kbps</button><button type="button" data-val="128">128</button><button type="button" data-val="192">192</button>
+          </div><span class="setting-help" id="helpRate"></span></div>
+        <div class="setting"><span class="setting-label" id="lblLoud">Loudness</span>
+          <div class="segmented" role="group" aria-labelledby="lblLoud" data-key="lufs">
+            <button type="button" data-val="-19">−19</button><button type="button" data-val="-16">−16</button><button type="button" data-val="-14">−14</button><button type="button" data-val="off">Off</button>
+          </div><span class="setting-help">LUFS. −19 for mono, −16 for stereo podcasts.</span></div>
+        <div class="setting"><span class="setting-label" id="lblSil">Silence at the end</span>
+          <div class="stepper" role="group" aria-labelledby="lblSil">
+            <button type="button" id="silMinus" aria-label="Less silence"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+            <output class="num" id="silValue">2&nbsp;s</output>
+            <button type="button" id="silPlus" aria-label="More silence"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+          </div><span class="setting-help">Fades out, then complete silence.</span></div>
+        <label class="setting"><span class="setting-label">File name</span>
+          <input class="field" id="fileNameInput" type="text" autocomplete="off" spellcheck="false" enterkeyhint="done"></label>
+        <div class="export-summary num" id="exportSummary"></div>
+        <p class="small muted">One file works for every podcast app: your podcast host sends the same file to Apple Podcasts, Spotify and the rest.</p>
+        <div class="export-progress" id="exportProgress" hidden>
+          <div class="bar"><div class="bar-fill" id="exportFill"></div></div>
+          <span class="small muted" id="exportStatus"></span>
+        </div>
+      </div>
+    </div>
+    <div class="dialog-foot">
+      <button class="btn" type="button" id="savePresetBtn">Save as preset</button>
+      <div class="spacer"></div>
+      <button class="btn btn-quiet" value="cancel" formnovalidate>Cancel</button>
+      <button class="btn btn-primary" type="button" id="doExportBtn">Export</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dialog small-dialog" id="promptDialog" aria-labelledby="promptTitle">
+  <form method="dialog" class="dialog-inner">
+    <div class="dialog-head"><h2 id="promptTitle"></h2></div>
+    <div class="dialog-body column">
+      <p id="promptText" class="muted"></p>
+      <input class="field" id="promptInput" type="text" autocomplete="off" hidden>
+    </div>
+    <div class="dialog-foot">
+      <div class="spacer"></div>
+      <button class="btn btn-quiet" value="cancel">Cancel</button>
+      <button class="btn btn-primary" value="ok" id="promptOk">OK</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
