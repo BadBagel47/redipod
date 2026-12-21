@@ -44,6 +44,10 @@ No build step. Serve the folder with any static web server, for example `python3
 
 Test: `python3 tests/smoke.py [recording]` (needs Playwright with Chromium, numpy, soundfile and ffmpeg). Without an argument it generates a test recording.
 
+## Licence
+
+redipod is released under the [MIT licence](LICENSE). The third-party parts below keep their own licences.
+
 ## Third-party code and models
 
 Everything is free to use, including commercially, and may be redistributed. Details and licence texts are in [vendor/README.md](vendor/README.md).

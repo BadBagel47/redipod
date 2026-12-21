@@ -20,8 +20,7 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 ## Nästa steg
 
 1. Användaren provar appen på sin Mac när Pages är påslaget: tid för bearbetning, minne, och om ljudet låter som v2-filen.
-2. F-010: licens för appen (väntar på användarens val).
-3. Finjustera To check-listan efter användarens lyssning (antal och sorter).
+2. Finjustera To check-listan efter användarens lyssning (antal och sorter).
 
 ## Decisions
 
@@ -40,6 +39,7 @@ Användarens beslut 2026-12-20:
 - Ljudet utgår från versionen Mindre eko i ljudtest 3 (docs/plan.md).
 - Hellre eko än konstig röst, även i skratt.
 - Tystnaden i slutet ska vara helt tyst. Antal sekunder är inte bestämt, 2 används tills vidare.
+- Appen släpps under MIT-licens; delar från andra projekt behåller sina egna licenser (användarens beslut 2026-12-21).
 - Förval och projekt sparas i webbläsaren utan cookie-ruta, eftersom inget lämnar datorn (användarens beslut 2026-12-21).
 
 ## One-time actions
