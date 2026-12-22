@@ -13,6 +13,7 @@ Inga körförslag just nu. Nästa steg är att användaren provar To check-lista
 |---|---|---|---|
 | D-001 | Hög | Pågår 2026-12-20, claude/sound-test | Välj metoder för eko, läckage och nivåer. Kontrollera licens för både kod och modellvikter (gratis, kommersiellt bruk, får spridas vidare). Bygg ett testflöde och prova det på fritt licensierat tal. |
 | D-002 | Hög | Pågår 2026-12-20, väntar på lyssning | Ljudtest på riktigt material enligt docs/plan.md. |
+| B-026 | Hög | Öppen | Efter F-025 fick Episod 1 79 ställen i To check i stället för 19 (användaren 2026-12-22). Taket är borta och gränserna för Fewer är satta utan riktigt poddljud, så minst en sort släpper igenom för mycket. Behöver veta vilka sorter som dominerar. |
 | F-023 | Låg | Väntar på lyssning | Linjera mickarna i tid innan de blandas i det bearbetade ljudet. Byggt men avstängt: mätningen hittade ingen tydlig kamfiltrering i det bearbetade ljudet (andra micken ligger cirka 18 dB lägre), och linjeringen ändrade ljudet med 19 %. Användaren jämför tre 90-sekundersklipp (2026-12-21). Slås på med `align: true` i ljudinställningarna. |
 | D-003 | Hög | Klar 2026-12-21 | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
 
