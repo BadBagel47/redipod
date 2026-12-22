@@ -150,6 +150,7 @@ def main():
         adj = page.evaluate('redipod.edits.state.adj')
         assert len(adj) == 1 and adj[0]['level'] == 3, adj
         kept = page.evaluate('redipod.edits.keptDuration()')
+        fresh_sum = page.evaluate('(() => { const z = redipod.snd.z; let h = 0; for (const a of z) for (let i = 0; i < a.length; i += 97) h = (h * 31 + a[i]) | 0; return h; })()')
         page.wait_for_timeout(600)
         page.screenshot(path=os.path.join(tmp, 'edited.png'), full_page=True)
         page.click('#cutsFold'); page.screenshot(path=os.path.join(tmp, 'editor-fold.png')); page.click('#cutsShow')
@@ -186,8 +187,14 @@ def main():
         page.screenshot(path=os.path.join(tmp, 'start.png'), full_page=True)
         assert page.locator('#projectList li').count() == 1
         assert 'Exported' in page.inner_text('#projectList li')
+        assert 'studio sound saved' in page.inner_text('#projectList li'), page.inner_text('#projectList li')
         page.click('#projectList li .btn-small')
         page.wait_for_selector('#editorView:not([hidden])', timeout=600000)
+        # F-020: the saved studio sound is used, and is the same as when it was made
+        t1 = time.time()
+        page.wait_for_function("redipod.proc.state === 'done'", timeout=60000, polling=200)
+        reopen_s = time.time() - t1
+        assert page.evaluate('(() => { const z = redipod.snd.z; let h = 0; for (const a of z) for (let i = 0; i < a.length; i += 97) h = (h * 31 + a[i]) | 0; return h; })()') == fresh_sum, 'saved studio sound differs'
         st = page.evaluate('redipod.edits.state')
         assert len(st['cuts']) == 1 and len(st['adj']) == 1 and st['sound']['keep'] == 10, st
         page.click('#newFileBtn')
@@ -205,6 +212,22 @@ def main():
         assert len(page.evaluate('redipod.edits.state.cuts')) == 1, 'backup lost the edits'
         page.click('#newFileBtn')
         page.wait_for_function("document.querySelectorAll('#projectList li').length === 2")
+        # F-020: stop half-way, see the share saved in the list, and carry on from there
+        page.set_input_files('#fileInput', src)
+        page.wait_for_selector('#editorView:not([hidden])', timeout=600000)
+        page.wait_for_function("redipod.proc.frac >= 0.25 || redipod.proc.state === 'done'", timeout=600000, polling=100)
+        page.click('#newFileBtn')
+        page.wait_for_function("document.querySelectorAll('#projectList li').length === 3")
+        page.wait_for_timeout(500); page.evaluate("document.querySelector('#brandLink').click()"); page.wait_for_timeout(500)
+        partial = page.inner_text('#projectList li:first-child')
+        assert '%' in partial or 'saved' in partial, partial
+        page.click('#projectList li:first-child .btn-small')
+        page.wait_for_function("redipod.proc.state === 'done'", timeout=600000, polling=500)
+        page.click('#newFileBtn')
+        page.wait_for_selector('#projectList li')
+        assert 'studio sound saved' in page.inner_text('#projectList li:first-child')
+        page.click('#projectList li:first-child button[aria-haspopup=menu]'); page.click('#projectMenu [data-act=clearproc]')
+        page.wait_for_function("!document.querySelector('#projectList li:first-child').innerText.includes('studio sound')")
         page.close()
         b.close()
     m, w = probe(mp3), probe(wav)
@@ -212,6 +235,7 @@ def main():
     md, wd = float(m['format']['duration']), float(w['format']['duration'])
     lufs = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-i', mp3, '-af', 'ebur128', '-f', 'null', '-'],
                           capture_output=True, text=True).stderr.split('Integrated loudness:')[1].split('LUFS')[0].split('I:')[1].strip()
+    print(f'reopened with saved studio sound in {reopen_s:.1f}s, half-way list text: {partial!r}')
     print(f'load {load_s:.1f}s, studio sound ready after {proc_s:.0f}s for {dur:.0f}s audio, kept {kept:.2f}s, playing={playing} at {moved}')
     print(f'mp3: {ms["codec_name"]} ch={ms["channels"]} {ms["sample_rate"]} Hz {ms.get("bit_rate")} bps {md:.2f}s loudness {lufs} LUFS')
     print(f'wav: ch={ws["channels"]} {wd:.2f}s, backup {os.path.getsize(backup) / 1e6:.1f} MB')

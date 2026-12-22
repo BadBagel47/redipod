@@ -11,10 +11,11 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 
 ## Nuläge
 
+- 2026-12-22: Bearbetningen sparas med projektet och fortsätter där den slutade (F-020). MP3-exporten landar på målnivån (B-021). Förvalskorten rättade (B-019).
 - 2026-12-21: Original spelas i stereo som inspelat (B-022), eftersom monoblandningen av mickarna lät metallisk. Linjering av mickarna i det bearbetade ljudet finns men är avstängd tills användaren har lyssnat (F-023).
 - 2026-12-21: Kortkommandon (F-018) med egna tangenter och säkerhetskopia av inställningar. Appen flyttad till https://redipod.trythis.one/.
 - 2026-12-21: Studioljudet finns i webbappen (F-007, F-008, F-013). Den tunga delen körs en gång per inspelning i workers, den lätta delen medan man lyssnar. Original/Processed med samma ljudstyrka (B), tre reglage med mått, Advanced med musikskydd, To check-lista med lokala justeringar, automatisk slutpunkt. Beskrivning och kontrollmätningar: docs/plan.md, avsnittet om ljudkedjan i webbappen.
-- 2026-12-21: Projekt sparas i webbläsaren (F-009): projektlista på startsidan, autospar, säkerhetskopia (.redipod) som öppnas som en inspelning, byt namn, ta bort med Ångra, varningar för inspelningsproblem, senaste ljudinställningar och röstnamn återanvänds. Den tunga bearbetningen körs om när ett projekt öppnas.
+- 2026-12-21: Projekt sparas i webbläsaren (F-009): projektlista på startsidan, autospar, säkerhetskopia (.redipod) som öppnas som en inspelning, byt namn, ta bort med Ångra, varningar för inspelningsproblem, senaste ljudinställningar och röstnamn återanvänds.
 - 2026-12-21: Helt avsnitt 1 kört i appen (headless Chromium, 2 workers på 2 långsamma kärnor): bearbetning 17,6 min, export 82 s. Exporten stämmer med ljudtestets v2-fil (korrelation 0,996–0,999, nivå inom 0,07 dB, samma längd). Exporten hamnade på −19,6 LUFS, nu justerad så att den landar på målet. Inte provat på användarens Mac.
 - tests/smoke.py klarar hela flödet med genererat ljud: studioljud, reglage, B, klipp, lokal justering, export mp3/wav, förval, projekt efter omladdning, säkerhetskopia, ta bort och ångra.
 - Ljudtestets prototyp och skripten som kontrollerade webbversionen mot den (experiments/port-check) ligger på branchen claude/sound-test ([wip], ska inte mergas). Testljud från podden finns inte i repot.

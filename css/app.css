@@ -348,6 +348,8 @@ input[type="range"]:disabled { cursor: default; opacity: .5; }
   min-height: 56px; padding: 10px 14px; background: var(--sunken); border: 1px solid var(--line); border-radius: 12px; cursor: pointer;
 }
 .preset small { color: var(--muted); font-size: .8125rem; }
+.preset small span { white-space: nowrap; }
+.preset-list > .preset, .preset-row { flex: none; }
 .preset[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
 .preset-del { width: 44px; flex: none; display: grid; place-items: center; background: transparent; border: 1px solid var(--line); border-radius: 12px; color: var(--muted); cursor: pointer; }
 .undo-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px 8px 12px; border: 1px dashed var(--line-strong); border-radius: 12px; color: var(--muted); font-size: .875rem; }

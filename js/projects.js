@@ -1,7 +1,7 @@
 // Projects saved in this browser (IndexedDB): the original file plus edits, voice names and
 // checklist ticks. Nothing leaves the computer. A backup file holds the same in one download.
 
-const DB = 'redipod', VER = 1;
+const DB = 'redipod', VER = 2;
 let dbp = null;
 
 function db() {
@@ -12,8 +12,12 @@ function db() {
       const d = r.result;
       if (!d.objectStoreNames.contains('projects')) d.createObjectStore('projects', { keyPath: 'id' });
       if (!d.objectStoreNames.contains('files')) d.createObjectStore('files');
+      // F-020: the heavy processing, saved chunk by chunk, and what is saved per project
+      if (!d.objectStoreNames.contains('proc')) d.createObjectStore('proc');
+      if (!d.objectStoreNames.contains('procmeta')) d.createObjectStore('procmeta', { keyPath: 'id' });
     };
-    r.onsuccess = () => resolve(r.result);
+    r.onsuccess = () => { r.result.onversionchange = () => { r.result.close(); dbp = null; }; resolve(r.result); };
+    r.onblocked = () => console.warn('Storage upgrade waits for another redipod tab to close');
     r.onerror = () => reject(r.error);
   });
   return dbp;
@@ -105,4 +109,55 @@ export async function importBackup(file) {
 /** Rough storage use, for the start page. */
 export async function storageInfo() {
   try { const e = await navigator.storage.estimate(); return { used: e.usage || 0, quota: e.quota || 0 }; } catch (e) { return null; }
+}
+
+// ------------------------------------------------------------------ saved processing (F-020)
+const chunkKey = (id, k) => `${id}:${k}`;
+const chunkRange = (id) => IDBKeyRange.bound(`${id}:`, `${id}:\uffff`);
+
+/** What is saved for one project: { id, version, scale, total, have: [chunk numbers], bytes }, or null. */
+export async function procMeta(id) {
+  try { return (await tx(['procmeta'], 'readonly', async (t, set) => set(await req(t.objectStore('procmeta').get(id))))) || null; } catch (e) { return null; }
+}
+
+export async function allProcMeta() {
+  try { return (await tx(['procmeta'], 'readonly', async (t, set) => set(await req(t.objectStore('procmeta').getAll())))) || []; } catch (e) { return []; }
+}
+
+/** Start saving for a project with these settings; anything saved with other settings is removed first. */
+export async function startProc(id, info) {
+  const old = await procMeta(id);
+  if (old && old.version === info.version && old.scale === info.scale && old.total === info.total) return old;
+  if (old) await clearProc(id);
+  const meta = { id, ...info, have: [], bytes: 0 };
+  await tx(['procmeta'], 'readwrite', (t) => { t.objectStore('procmeta').put(meta); });
+  return meta;
+}
+
+export async function loadChunk(id, k) {
+  return (await tx(['proc'], 'readonly', async (t, set) => set(await req(t.objectStore('proc').get(chunkKey(id, k)))))) || null;
+}
+
+/** Save one chunk and note it in the project's record, in one transaction. */
+export async function saveChunk(id, k, rec) {
+  const bytes = rec.z.reduce((s, a) => s + a.byteLength, 0) + rec.m.byteLength * 2 + rec.vadIn.byteLength * 2 + rec.lags.byteLength;
+  await tx(['proc', 'procmeta'], 'readwrite', async (t) => {
+    const meta = await req(t.objectStore('procmeta').get(id));
+    if (!meta) return;   // removed meanwhile
+    t.objectStore('proc').put(rec, chunkKey(id, k));
+    if (!meta.have.includes(k)) { meta.have.push(k); meta.bytes += bytes; }
+    t.objectStore('procmeta').put(meta);
+  });
+}
+
+export async function clearProc(id) {
+  await tx(['proc', 'procmeta'], 'readwrite', (t) => { t.objectStore('proc').delete(chunkRange(id)); t.objectStore('procmeta').delete(id); });
+}
+
+/** Remove saved processing whose project is gone (after a delete that was not undone). */
+export async function cleanProc() {
+  try {
+    const ids = new Set((await listProjects()).map((p) => p.id));
+    for (const m of await allProcMeta()) if (!ids.has(m.id)) await clearProc(m.id);
+  } catch (e) { /* try again next time */ }
 }

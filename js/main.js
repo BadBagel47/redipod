@@ -3,7 +3,7 @@ import { Edits, fmtTime } from './edits.js';
 import { WaveView } from './wave.js';
 import * as presets from './presets.js';
 import { renderRange, renderOriginalStereo } from './engine/mix.js';
-import { processAll, speechEnd } from './engine/processing.js';
+import { processAll, speechEnd, ENGINE_VERSION, chunkCount } from './engine/processing.js';
 import { findFlags, KIND_LABEL, KIND_HELP } from './engine/flags.js';
 import { measure, kBlocks, lufsOf, stereoLoudness } from './engine/measure.js';
 import * as store from './projects.js';
@@ -181,13 +181,16 @@ function when(ts) {
 
 async function renderProjects() {
   const list = await store.listProjects();
+  const metas = new Map((await store.allProcMeta()).map((m) => [m.id, m]));
   $('projectsBox').hidden = !list.length || !$('loadingCard').hidden;
   const ul = $('projectList');
   ul.replaceChildren(...list.map((p) => {
     const li = document.createElement('li');
     li.innerHTML = '<span class="what"><b></b><small class="num"></small></span><span class="tag"></span>';
     li.querySelector('b').textContent = p.name;
-    li.querySelector('small').textContent = nb(`Edited ${when(p.updated)} · ${fmtTime(p.kept ?? p.duration ?? 0)}`);
+    const pm = metas.get(p.id), saved = pm?.have?.length ? Math.min(100, Math.floor((pm.have.length / pm.total) * 100)) : 0;
+    const procText = !pm || !saved ? '' : saved >= 100 ? ' · studio sound saved' : ` · studio sound ${saved} %`;
+    li.querySelector('small').textContent = nb(`Edited ${when(p.updated)} · ${fmtTime(p.kept ?? p.duration ?? 0)}`) + procText.replace(/(\d+) %/, '$1\u00a0%');
     const tag = li.querySelector('.tag');
     if (p.exported) { tag.textContent = 'Exported'; tag.classList.add('ok'); }
     else if (p.flagsTotal) { tag.textContent = `${p.checkedCount || 0} of ${p.flagsTotal} checked`; tag.classList.add('todo'); }
@@ -199,16 +202,19 @@ async function renderProjects() {
     more.type = 'button'; more.className = 'btn btn-icon btn-quiet';
     more.setAttribute('aria-label', `More for ${p.name}`); more.setAttribute('aria-haspopup', 'menu');
     more.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg>';
-    more.onclick = (e) => { e.stopPropagation(); openMenu(more, p); };
+    more.onclick = (e) => { e.stopPropagation(); openMenu(more, p, pm); };
     li.append(open, more);
     return li;
   }));
   const info = await store.storageInfo();
-  $('storageNote').textContent = info && info.used > 0 ? nb(`Saved in this browser · ${Math.round(info.used / 1e6)} MB`) : 'Saved in this browser';
+  $('storageNote').textContent = info && info.used > 0 ? nb(`Saved in this browser · ${fmtBytes(info.used)}`) : 'Saved in this browser';
 }
 
-function openMenu(anchor, p) {
+function openMenu(anchor, p, pm) {
   const m = $('projectMenu');
+  const clear = m.querySelector('[data-act=clearproc]');
+  clear.hidden = !pm?.have?.length;
+  clear.textContent = pm?.bytes ? nb(`Remove saved studio sound (${fmtBytes(pm.bytes)})`) : 'Remove saved studio sound';
   m.hidden = false;
   const r = anchor.getBoundingClientRect();
   m.style.top = Math.min(window.innerHeight - m.offsetHeight - 8, r.bottom + 6) + 'px';
@@ -228,6 +234,10 @@ function openMenu(anchor, p) {
       if (name) { p.name = name.slice(0, 80); await store.saveProject(p); renderProjects(); }
     } else if (act === 'backup') {
       try { download(await store.backupBlob(p), `${safeName(p.name)}.redipod`); } catch (err) { toast('The backup could not be made'); }
+    } else if (act === 'clearproc') {
+      await store.clearProc(p.id);
+      renderProjects();
+      toast('Saved studio sound removed. It is prepared again when you open the project.');
     } else if (act === 'delete') {
       const file = await store.loadFile(p.id);
       await store.deleteProject(p.id);
@@ -237,6 +247,7 @@ function openMenu(anchor, p) {
   };
 }
 
+const fmtBytes = (b) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(b / 1e6))} MB`);
 const safeName = (s) => s.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'episode';
 function download(blob, name) {
   const a = document.createElement('a');
@@ -330,17 +341,43 @@ function startEditor(file, snd, an, project) {
 }
 
 // ------------------------------------------------------------------ studio sound
+/** F-020: save each finished part of the studio sound with the project, and use what is already saved. */
+async function procCache(project, snd) {
+  if (!project) return null;
+  try {
+    const meta = await store.startProc(project.id, { version: ENGINE_VERSION, scale: snd.scale.z, total: chunkCount(snd.length) });
+    let saving = true;
+    return {
+      have: new Set(meta.have),
+      load: (k) => store.loadChunk(project.id, k),
+      save: (k, rec) => {
+        if (!saving) return;
+        store.saveChunk(project.id, k, rec).catch((err) => {
+          saving = false;
+          console.warn('Studio sound not saved', err);
+          toast(err?.name === 'QuotaExceededError' ? 'Not enough space to save the studio sound, so it is prepared again next time' : 'The studio sound could not be saved, so it is prepared again next time');
+        });
+      },
+    };
+  } catch (err) {
+    console.warn('Saved studio sound unavailable', err);
+    return null;
+  }
+}
+
 async function startProcessing() {
   const snd = app.snd, ctl = new AbortController();
   app.abort = ctl;
   app.proc = { state: 'running', frac: 0, left: null };
   renderProc();
   try {
-    await processAll(snd, app.an.d, (frac, left) => {
+    const cache = await procCache(app.project, snd);
+    if (app.snd !== snd || ctl.signal.aborted) return;
+    await processAll(snd, app.an.d, (frac, left, loading) => {
       if (app.snd !== snd) return;
-      app.proc = { state: 'running', frac, left };
+      app.proc = { state: 'running', frac, left, loading };
       renderProc();
-    }, ctl.signal);
+    }, ctl.signal, cache);
     if (app.snd !== snd) return;
     app.proc = { state: 'done' };
     app.flags = findFlags(app.an, snd.grids);
@@ -368,7 +405,7 @@ function renderProc() {
   $('procBar').hidden = p.state === 'error';
   if (p.state === 'running') {
     const pc = Math.round(p.frac * 100);
-    $('procTitle').textContent = 'Preparing studio sound';
+    $('procTitle').textContent = p.loading ? 'Loading saved studio sound' : 'Preparing studio sound';
     $('procFill').style.width = Math.max(2, pc) + '%';
     $('procBar').setAttribute('aria-valuenow', pc);
     $('procLeft').textContent = p.left == null ? nb(`${pc} %`) : nb(`${pc} % · about ${p.left < 90 ? Math.max(1, Math.round(p.left / 10) * 10) + ' s' : Math.round(p.left / 60) + ' min'} left`);
@@ -889,7 +926,11 @@ function presetButton(p, own) {
   b.setAttribute('aria-pressed', String(p.id === app.presetId));
   b.innerHTML = '<span></span><small></small>';
   b.children[0].textContent = p.name;
-  b.children[1].textContent = presets.describe(p);
+  // Break between the values, never inside one (B-019)
+  presets.describe(p).split(' · ').forEach((part, i) => {
+    if (i) b.children[1].append(' · ');
+    b.children[1].append(Object.assign(document.createElement('span'), { textContent: part }));
+  });
   b.onclick = () => { app.presetId = p.id; presets.rememberPreset(p.id); draft = { ...p }; syncPresetLabel(); renderExport(); };
   if (!own) return b;
   const row = document.createElement('div');
@@ -943,12 +984,21 @@ async function doExport() {
     const gainDb = measured != null && target != null ? target - measured : 0;
     progress(0.5, 'Setting the level');
     finishTrack(mono, gainDb, 0.6);
-    // The limiter lowers loudness a little; top up once so the file lands on the target
-    for (let i = 0; i < 3 && target != null; i++) {
-      const after = lufsOf(kBlocks(mono));
-      if (after == null || target - after < 0.1) break;
-      finishTrack(mono, target - after + 0.05, 0);
-      await new Promise((r) => setTimeout(r, 0));
+    // The limiter lowers loudness a little; top up so the file lands on the target
+    const topUp = async (aim) => {
+      for (let i = 0; i < 3 && aim != null; i++) {
+        const after = lufsOf(kBlocks(mono));
+        if (after == null || aim - after < 0.1) break;
+        finishTrack(mono, aim - after + 0.05, 0);
+        await new Promise((r) => setTimeout(r, 0));
+      }
+    };
+    await topUp(target);
+    // B-021: MP3 at podcast bit rates comes out a few tenths of a dB quieter; measure on a sample and make up for it
+    if (p.format === 'mp3' && target != null) {
+      progress(0.5, 'Checking the MP3 level');
+      const loss = await mp3Loss(mono, p.channels, p.kbps);
+      if (loss > 0.05) await topUp(target + Math.min(loss, 2));
     }
     let blob;
     if (p.format === 'mp3') {
@@ -1213,6 +1263,22 @@ function bindKeys() {
   });
 }
 
+/** How much quieter (dB) a 60 s sample from the middle gets as MP3 with these settings. 0 if it cannot be measured. */
+async function mp3Loss(mono, channels, kbps) {
+  try {
+    const len = Math.min(mono.length, 60 * RATE), s0 = Math.floor((mono.length - len) / 2);
+    const sample = mono.slice(s0, s0 + len);
+    const before = lufsOf(kBlocks(sample));
+    const blob = await encodeMp3(sample.slice(), channels, kbps, 0);
+    const dec = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await blob.arrayBuffer());
+    const after = lufsOf(kBlocks(dec.getChannelData(0)));
+    return before != null && after != null ? before - after : 0;
+  } catch (err) {
+    console.warn('MP3 level check skipped', err);
+    return 0;
+  }
+}
+
 // ------------------------------------------------------------------ wiring
 function bind() {
   $('fileInput').addEventListener('change', (e) => openFile(e.target.files[0]));
@@ -1284,7 +1350,7 @@ function bind() {
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
   syncPresetLabel();
-  renderProjects();
+  store.cleanProc().finally(renderProjects);
 }
 
 bind();
