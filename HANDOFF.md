@@ -11,6 +11,7 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 
 ## Nuläge
 
+- 2026-12-22: To check-listan har inget tak längre och ett val Fewer/More (F-025).
 - 2026-12-22: Bearbetningen sparas med projektet och fortsätter där den slutade (F-020). MP3-exporten landar på målnivån (B-021). Förvalskorten rättade (B-019).
 - 2026-12-21: Original spelas i stereo som inspelat (B-022), eftersom monoblandningen av mickarna lät metallisk. Linjering av mickarna i det bearbetade ljudet finns men är avstängd tills användaren har lyssnat (F-023).
 - 2026-12-21: Kortkommandon (F-018) med egna tangenter och säkerhetskopia av inställningar. Appen flyttad till https://redipod.trythis.one/.
@@ -23,7 +24,7 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 ## Nästa steg
 
 1. Användaren provar appen på sin Mac: tid för bearbetning, minne, och om ljudet låter som v2-filen.
-2. Finjustera To check-listan efter användarens lyssning (antal och sorter).
+2. Finjustera gränserna för Fewer i To check-listan (F-025) efter användarens lyssning.
 
 ## Decisions
 

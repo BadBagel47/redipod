@@ -151,7 +151,13 @@
       </div>
       <div id="checkBody" hidden>
         <p class="small muted" id="checkIntro">Places the app was unsure about. Listen, adjust if needed, and tick them off.</p>
-        <div class="kinds small" id="checkKinds"></div>
+        <div class="check-tools">
+          <div class="kinds small" id="checkKinds"></div>
+          <div class="segmented seg-small" role="group" aria-label="How many places to list">
+            <button type="button" id="sensFewer" aria-pressed="true">Fewer</button>
+            <button type="button" id="sensMore" aria-pressed="false">More</button>
+          </div>
+        </div>
         <ul class="checks" id="checkList"></ul>
       </div>
     </section>

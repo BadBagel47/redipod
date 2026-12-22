@@ -291,6 +291,9 @@ input[type="range"]:disabled { cursor: default; opacity: .5; }
 .kinds span { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--muted); }
 .kinds i, .checks .n { border-radius: 50%; flex: none; }
 .kinds i { width: 8px; height: 8px; }
+.check-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.check-tools .kinds { margin: 0; }
+.seg-small button { min-height: 30px; padding: 0 10px; font-size: .8125rem; }
 .checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .checks > li { background: var(--sunken); border: 1px solid var(--line); border-radius: var(--radius-sm); animation: rise .2s ease-out; transition: opacity .15s ease-out, border-color .15s ease-out; }
 .checks > li.done:not(.open) { opacity: .55; }

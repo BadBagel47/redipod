@@ -119,6 +119,17 @@ def main():
             page.keyboard.press('c')
             assert page.evaluate(f'redipod.checked.has({json.dumps(key)})'), 'C did not tick'
             page.keyboard.press('c'); page.keyboard.press(' ')
+        # F-025: Fewer lists only clear cases, More adds the borderline ones; a tick survives the switch
+        page.evaluate("""redipod.cands = [{kind:'quiet',a:10,b:11,sev:0.5},{kind:'loud',a:11.5,b:12,sev:1.4},
+            {kind:'bang',a:50,b:51,sev:2},{kind:'laugh',a:60,b:62,sev:0.2}]""")
+        page.click('#sensFewer')
+        assert page.locator('#checkList li').count() == 2, page.locator('#checkList li').count()
+        page.click('#checkList li:first-child button[aria-pressed]')
+        page.click('#sensMore')
+        assert page.locator('#checkList li').count() == 3
+        assert page.evaluate("redipod.checked.has('loud-115')") and page.locator('#checkList li.done').count() == 1
+        page.click('#sensFewer')
+        page.evaluate("redipod.cands = []; redipod.checked.clear()"); page.click('#sensMore'); page.click('#sensFewer')
         assert 'S' in page.get_attribute('#setStartBtn', 'title')
         page.keyboard.press('?')
         page.wait_for_selector('#keysDialog[open]')

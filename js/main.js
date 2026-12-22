@@ -4,7 +4,7 @@ import { WaveView } from './wave.js';
 import * as presets from './presets.js';
 import { renderRange, renderOriginalStereo } from './engine/mix.js';
 import { processAll, speechEnd, ENGINE_VERSION, chunkCount } from './engine/processing.js';
-import { findFlags, KIND_LABEL, KIND_HELP } from './engine/flags.js';
+import { findCandidates, pickFlags, KIND_LABEL, KIND_HELP } from './engine/flags.js';
 import { measure, kBlocks, lufsOf, stereoLoudness } from './engine/measure.js';
 import * as store from './projects.js';
 import * as keys from './keys.js';
@@ -288,7 +288,7 @@ function startEditor(file, snd, an, project) {
   app.duration = snd.duration;
   app.an = an;
   app.playhead = 0;
-  app.flags = []; app.checked = new Set(); app.openKey = null; app.meas = null; app.measOrig = null; app.origLufs = undefined; app.curCheck = null; app.markIn = null;
+  app.flags = []; app.cands = []; app.checked = new Set(); app.openKey = null; app.meas = null; app.measOrig = null; app.origLufs = undefined; app.curCheck = null; app.markIn = null;
   app.mode = 'processed';
   if (app.player) app.player.stop();
   app.player = new Player(renderForPlayback);
@@ -380,7 +380,8 @@ async function startProcessing() {
     }, ctl.signal, cache);
     if (app.snd !== snd) return;
     app.proc = { state: 'done' };
-    app.flags = findFlags(app.an, snd.grids);
+    app.cands = findCandidates(app.an, snd.grids);
+    app.flags = pickFlags(app.cands, checkSens());
     app.view.flags = flagViews();
     autoEnd();
     renderProc();
@@ -528,6 +529,8 @@ function bindSliders() {
   $('modeProcessed').addEventListener('click', () => setMode('processed'));
   $('procRetry').addEventListener('click', startProcessing);
   $('adjustSelBtn').addEventListener('click', adjustSelection);
+  $('sensFewer').addEventListener('click', () => setCheckSens('fewer'));
+  $('sensMore').addEventListener('click', () => setCheckSens('more'));
 }
 
 // ------------------------------------------------------------------ checklist and local adjustments
@@ -556,6 +559,24 @@ function checkItems() {
   return items;
 }
 
+// F-025: how many places to list. Fewer lists only clear cases; More also the borderline ones.
+const SENS_KEY = 'redipod.checkSens.v1';
+function checkSens() { try { return localStorage.getItem(SENS_KEY) === 'more' ? 'more' : 'fewer'; } catch (e) { return 'fewer'; } }
+function setCheckSens(sens) {
+  try { localStorage.setItem(SENS_KEY, sens); } catch (e) { /* keep for this visit only */ }
+  syncSensButtons();
+  if (!app.snd?.ready) return;
+  app.flags = pickFlags(app.cands, sens);
+  if (app.curCheck && !checkItems().some((x) => x.key === app.curCheck)) app.curCheck = null;
+  renderChecks();
+  savePending = true; scheduleSave();
+}
+function syncSensButtons() {
+  const s = checkSens();
+  $('sensFewer').setAttribute('aria-pressed', String(s === 'fewer'));
+  $('sensMore').setAttribute('aria-pressed', String(s === 'more'));
+}
+
 function flagViews() {
   return app.flags.map((f) => ({ ...f, label: KIND_LABEL[f.kind], done: app.checked.has(f.key) }));
 }
@@ -566,7 +587,9 @@ function renderChecks() {
   const items = checkItems();
   const flagsLeft = app.flags.filter((f) => !app.checked.has(f.key)).length;
   $('checkLeft').textContent = app.flags.length ? nb(`${flagsLeft} of ${app.flags.length} left`) : '';
-  $('checkIntro').textContent = app.flags.length ? 'Places the app was unsure about. Listen, adjust if needed, and tick them off.' : 'Nothing stood out. Select a part of the waveform to adjust it.';
+  const moreCount = checkSens() === 'fewer' ? pickFlags(app.cands || [], 'more').length : 0;
+  $('checkIntro').textContent = app.flags.length ? 'Places the app was unsure about. Listen, adjust if needed, and tick them off.'
+    : moreCount ? `Nothing clear stood out. More lists ${moreCount} borderline ${moreCount === 1 ? 'place' : 'places'}.` : 'Nothing stood out. Select a part of the waveform to adjust it.';
   const kinds = [...new Set(app.flags.map((f) => f.kind))];
   $('checkKinds').replaceChildren(...kinds.map((k) => {
     const s = document.createElement('span');
@@ -575,6 +598,7 @@ function renderChecks() {
     return s;
   }));
   $('checkKinds').hidden = !kinds.length;
+  syncSensButtons();
   const focused = document.activeElement?.dataset?.focusKey;
   list.replaceChildren(...items.map((it) => checkRow(it)));
   if (focused) list.querySelector(`[data-focus-key="${CSS.escape(focused)}"]`)?.focus();
