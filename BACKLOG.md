@@ -5,10 +5,7 @@ Bakgrund och ljudkrav: [docs/plan.md](docs/plan.md)
 
 ## Proposed runs
 
-Prioriterat för: det användaren bad om senast.
-
-- **A** – standardmodell, medel – Zooma i översikten
-  - F-024 – Kanterna på den markerade rutan i översiktsremsan går att dra, så att tidslinjen zoomas in eller ut; att dra i mitten flyttar som förut
+Inga körförslag just nu. Nästa steg är att användaren provar appen på sin Mac.
 
 ## Open
 
@@ -16,7 +13,6 @@ Prioriterat för: det användaren bad om senast.
 |---|---|---|---|
 | D-001 | Hög | Pågår 2026-12-20, claude/sound-test | Välj metoder för eko, läckage och nivåer. Kontrollera licens för både kod och modellvikter (gratis, kommersiellt bruk, får spridas vidare). Bygg ett testflöde och prova det på fritt licensierat tal. |
 | D-002 | Hög | Pågår 2026-12-20, väntar på lyssning | Ljudtest på riktigt material enligt docs/plan.md. |
-| F-024 | Medel | Pågår 2026-12-22, claude/fervent-maxwell-fh84lo | Dra i kanterna på översiktsremsan under ljudvågen för att zooma tidslinjen. Önskat av användaren 2026-12-22. |
 | F-023 | Låg | Väntar på lyssning | Linjera mickarna i tid innan de blandas i det bearbetade ljudet. Byggt men avstängt: mätningen hittade ingen tydlig kamfiltrering i det bearbetade ljudet (andra micken ligger cirka 18 dB lägre), och linjeringen ändrade ljudet med 19 %. Användaren jämför tre 90-sekundersklipp (2026-12-21). Slås på med `align: true` i ljudinställningarna. |
 | D-003 | Hög | Klar 2026-12-21 | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
 
@@ -30,6 +26,7 @@ Prioriterat för: det användaren bad om senast.
 
 ## Done
 
+- 2026-12-22: F-024 klar. Kanterna på rutan i översiktsremsan har grepp och går att dra för att zooma; mitten flyttar som förut.
 - 2026-12-22: B-021 klar. MP3-kodningen tar bort 0,4–0,5 dB (även ffmpegs egen LAME). Exporten provkodar 60 s från mitten, mäter förlusten och höjer nivån lika mycket. Testljudet landar nu på −19,0 LUFS.
 - 2026-12-22: F-020 klar. Den tunga bearbetningen sparas del för del (cirka 26 s per del) i webbläsaren medan den blir klar. Ett färdigt projekt öppnas utan ny bearbetning, och ett avbrutet fortsätter där det slutade. Projektlistan visar "studio sound 25 %" eller "studio sound saved", och menyn har "Remove saved studio sound" med storleken. Sparat från en äldre version av ljudkedjan används inte (ENGINE_VERSION). Utrymme för borttagna projekt rensas vid nästa start.
 - 2026-12-22: B-019 klar. Förvalskorten behåller sin höjd och raden bryts mellan värdena.

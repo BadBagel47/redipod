@@ -230,6 +230,12 @@ button, .btn, [role="button"] { -webkit-user-select: none; user-select: none; -w
 .ruler span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
 .overview-wrap { position: relative; height: 44px; margin-top: 8px; border-radius: 8px; background: var(--sunken); overflow: hidden; cursor: pointer; touch-action: none; }
 .overview-box { position: absolute; top: 0; bottom: 0; border: 2px solid var(--text); border-radius: 6px; background: color-mix(in srgb, var(--text) 8%, transparent); cursor: grab; }
+/* F-024: drag the box's edges to zoom */
+.ov-edge { position: absolute; top: 0; bottom: 0; width: 14px; cursor: ew-resize; z-index: 1; }
+.ov-edge[data-edge="start"] { left: -8px; }
+.ov-edge[data-edge="end"] { right: -8px; }
+.ov-edge::after { content: ""; position: absolute; top: 50%; left: 50%; width: 6px; height: 22px; margin: -11px 0 0 -3px; border-radius: 3px; background: var(--text); box-shadow: 0 0 0 2px var(--sunken); }
+.overview-box.resizing { cursor: ew-resize; }
 .hint { margin-top: 8px; font-size: .8125rem; color: var(--muted); }
 
 .transport { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }

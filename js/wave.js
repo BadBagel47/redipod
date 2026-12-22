@@ -398,7 +398,12 @@ export class WaveView {
     el.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       el.setPointerCapture(e.pointerId);
-      if (e.target === this.overviewBox) {
+      const edge = e.target.closest?.('.ov-edge')?.dataset.edge;
+      if (edge) {
+        // F-024: drag an edge to zoom; the other edge stays put
+        drag = { edge };
+        this.overviewBox.classList.add('resizing');
+      } else if (e.target === this.overviewBox) {
         drag = { t0: t(e), a0: this.viewStart };
         this.overviewBox.style.cursor = 'grabbing';
       } else {
@@ -411,13 +416,20 @@ export class WaveView {
     });
     el.addEventListener('pointermove', (e) => {
       if (!drag) return;
+      if (drag.edge) {
+        const len = this.axisLength(), at = this.toAxis(Math.max(0, Math.min(this.duration, t(e))));
+        if (drag.edge === 'start') this.viewStart = Math.max(0, Math.min(this.viewEnd - MIN_SPAN, at));
+        else this.viewEnd = Math.min(len, Math.max(this.viewStart + MIN_SPAN, at));
+        this.draw();
+        return;
+      }
       const dt = t(e) - drag.t0;
       const span = this.viewEnd - this.viewStart, len = this.axisLength();
       const s = Math.max(0, Math.min(len - span, drag.a0 + dt));
       this.viewStart = s; this.viewEnd = s + span;
       this.draw();
     });
-    const up = () => { drag = null; this.overviewBox.style.cursor = ''; };
+    const up = () => { drag = null; this.overviewBox.style.cursor = ''; this.overviewBox.classList.remove('resizing'); };
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
   }

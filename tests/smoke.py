@@ -95,6 +95,23 @@ def main():
         assert page.evaluate('redipod.view.selection') is None
         page.keyboard.press('0')
         assert page.evaluate('[redipod.view.viewStart, redipod.view.viewEnd]') == [0, dur]
+        # F-024: drag the overview box's edges to zoom, its middle to move
+        ov = page.locator('#overviewWrap').bounding_box()
+        def drag_from(sel, to_frac):
+            bb = page.locator(sel).bounding_box()
+            page.mouse.move(bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] / 2); page.mouse.down()
+            page.mouse.move(ov['x'] + ov['width'] * to_frac, bb['y'] + bb['height'] / 2, steps=5); page.mouse.up()
+        drag_from('.ov-edge[data-edge=end]', 0.5)
+        drag_from('.ov-edge[data-edge=start]', 0.25)
+        vs, ve = page.evaluate('[redipod.view.viewStart, redipod.view.viewEnd]')
+        assert abs(vs - dur * 0.25) < 1.5 and abs(ve - dur * 0.5) < 1.5, (vs, ve)
+        bb = page.locator('#overviewBox').bounding_box()
+        page.mouse.move(bb['x'] + bb['width'] / 2, bb['y'] + 30); page.mouse.down()
+        page.mouse.move(bb['x'] + bb['width'] / 2 + ov['width'] * 0.1, bb['y'] + 30, steps=5); page.mouse.up()
+        vs2, ve2 = page.evaluate('[redipod.view.viewStart, redipod.view.viewEnd]')
+        assert abs((ve2 - vs2) - (ve - vs)) < 0.01 and vs2 > vs + dur * 0.05, (vs2, ve2)
+        page.locator('.wave-card').screenshot(path=os.path.join(tmp, 'overview-zoom.png'))
+        page.keyboard.press('0')
         if page.evaluate('redipod.flags.length'):
             page.keyboard.press(','); page.keyboard.press('ArrowDown')
             key = page.evaluate('redipod.curCheck')
