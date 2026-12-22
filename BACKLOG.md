@@ -18,7 +18,7 @@ Prioriterat för: det användaren bad om senast.
 |---|---|---|---|
 | D-001 | Hög | Pågår 2026-12-20, claude/sound-test | Välj metoder för eko, läckage och nivåer. Kontrollera licens för både kod och modellvikter (gratis, kommersiellt bruk, får spridas vidare). Bygg ett testflöde och prova det på fritt licensierat tal. |
 | D-002 | Hög | Pågår 2026-12-20, väntar på lyssning | Ljudtest på riktigt material enligt docs/plan.md. |
-| F-025 | Medel | Öppen | To check-listan är för känslig (användaren 2026-12-22, 19 ställen i avsnitt 1). Idag tas alltid de största fallen av varje sort upp till ett tak (8 Quiet, 6 Laugh, 6 Loud, 6 Bang), även när inget är allvarligt. Förslag: hårdare gränser så att bara tydliga fall tas med, inget fast antal, och ett val för känslighet (Fewer/More). |
+| F-025 | Medel | Pågår 2026-12-22, claude/fervent-maxwell-fh84lo | To check-listan är för känslig (användaren 2026-12-22, 19 ställen i avsnitt 1). Idag tas alltid de största fallen av varje sort upp till ett tak (8 Quiet, 6 Laugh, 6 Loud, 6 Bang), även när inget är allvarligt. Förslag: hårdare gränser så att bara tydliga fall tas med, inget fast antal, och ett val för känslighet (Fewer/More). |
 | F-023 | Låg | Väntar på lyssning | Linjera mickarna i tid innan de blandas i det bearbetade ljudet. Byggt men avstängt: mätningen hittade ingen tydlig kamfiltrering i det bearbetade ljudet (andra micken ligger cirka 18 dB lägre), och linjeringen ändrade ljudet med 19 %. Användaren jämför tre 90-sekundersklipp (2026-12-21). Slås på med `align: true` i ljudinställningarna. |
 | D-003 | Hög | Klar 2026-12-21 | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
 
