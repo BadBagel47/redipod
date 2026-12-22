@@ -8,8 +8,8 @@ Bakgrund och ljudkrav: [docs/plan.md](docs/plan.md)
 Prioriterat för: det användaren bad om senast.
 
 - **A** – stark modell, hög – Färre ställen i To check – väntar på svar
-  - F-025 – Bara tydliga fall tas med, inget fast antal per sort, och ett val för känslighet
-  - Fråga: Vilka sorter var oftast onödiga (Quiet, Loud, Bang, Laugh)?
+  - F-025 – Bara tydliga fall tas med och inget tak (användarens beslut 2026-12-22), plus ett val för känslighet
+  - Fråga: Vilka sorter var oftast onödiga (Quiet, Loud, Bang, Laugh)? Valfri; utan svar görs gränserna hårdare för alla sorter.
   - Fråga: Ska känsligheten gå att välja? Rekommendation: ja, Fewer som standard och More för den som vill gå igenom mer.
 
 ## Open

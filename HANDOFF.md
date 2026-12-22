@@ -44,6 +44,7 @@ Användarens beslut 2026-12-20:
 - Tystnaden i slutet ska vara helt tyst. Antal sekunder är inte bestämt, 2 används tills vidare.
 - Appen släpps under MIT-licens; delar från andra projekt behåller sina egna licenser (användarens beslut 2026-12-21).
 - Den tunga bearbetningen sparas i webbläsaren (cirka 1,4 GB per timme ljud) så att projekt öppnas direkt och avbruten bearbetning fortsätter; varje projekt kan frigöra sitt utrymme (användarens beslut 2026-12-22, F-020).
+- To check-listan (2026-12-22, F-025): inget tak och inget fast antal per sort. Alla ställen som är tydligt relevanta tas med, även om de är många; inget tas med bara för att fylla listan.
 - Förval och projekt sparas i webbläsaren utan cookie-ruta, eftersom inget lämnar datorn (användarens beslut 2026-12-21).
 
 ## One-time actions
