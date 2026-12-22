@@ -594,7 +594,7 @@ function renderChecks() {
   $('checkKinds').replaceChildren(...kinds.map((k) => {
     const s = document.createElement('span');
     s.innerHTML = `<i style="background:var(--flag-${k === 'bang' ? 'loud' : k})"></i>`;
-    s.append(KIND_LABEL[k]);
+    s.append(`${KIND_LABEL[k]} ${app.flags.filter((f) => f.kind === k).length}`);
     return s;
   }));
   $('checkKinds').hidden = !kinds.length;

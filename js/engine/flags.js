@@ -31,10 +31,12 @@ export function findCandidates(an, g) {
   const c = [];
   // Quiet: speech in the recording that is hard to hear after processing
   const bad = new Float32Array(g.vadIn.length).map((v, k) => (v > 0.6 && g.vadOut[k] < 0.3 ? 1 : 0));
-  const dens = gauss(bad, 5).map((v) => v * 12.5);   // about frames lost within 0.4 s
-  for (const [a, b] of runs(dens.map((v) => v > 0.35), V, 0.25, 1.5)) {
-    let pk = 0; for (let k = Math.floor(a / V); k < Math.ceil(b / V) && k < dens.length; k++) pk = Math.max(pk, dens[k]);
-    c.push({ kind: 'quiet', a, b, sev: Math.min(sevOf(pk, 0.35, 0.7), sevOf(b - a, 0.25, 0.6)) });
+  // Share of speech frames lost around each moment (B-026: this is a share, 0–1; the old rule
+  // counted frames and fired on a single lost 32 ms frame)
+  const lostShare = gauss(bad, 5);
+  for (const [a, b] of runs(lostShare.map((v) => v > 0.25), V, 0.25, 0.5)) {
+    let pk = 0; for (let k = Math.floor(a / V); k < Math.ceil(b / V) && k < lostShare.length; k++) pk = Math.max(pk, lostShare[k]);
+    c.push({ kind: 'quiet', a, b, sev: Math.min(sevOf(pk, 0.5, 0.8), sevOf(b - a, 0.5, 1.0)) });
   }
   // and very quiet speech in the recording (at least 10 dB under the usual speech level)
   const K0 = g.d[0].length, Lq = gauss(new Float32Array(K0).map((_, k) => Math.max(g.d[0][k], g.d[1][k])), 4);
@@ -44,10 +46,10 @@ export function findCandidates(an, g) {
   const med = sp.length ? sp[sp.length >> 1] : -40;
   for (const [a, b] of runs(new Float32Array(K0).map((_, k) => (vq(k) > 0.8 && Lq[k] < med - 10 ? 1 : 0)), 0.05, 0.6, 1.5)) {
     let lo = Infinity; for (let k = Math.floor(a / 0.05); k < Math.ceil(b / 0.05) && k < K0; k++) lo = Math.min(lo, Lq[k]);
-    c.push({ kind: 'quiet', a, b, sev: Math.min(sevOf(med - lo, 10, 15), sevOf(b - a, 0.6, 1.2)) });
+    c.push({ kind: 'quiet', a, b, sev: Math.min(sevOf(med - lo, 14, 18), sevOf(b - a, 1.0, 1.5)) });
   }
   // Laugh: loud sounds the AI step would have removed, kept by the protection
-  for (const [a, b] of runs(g.m.map((v) => v > 0.8), 0.01, 0.8, 1.0)) c.push({ kind: 'laugh', a, b, sev: sevOf(b - a, 0.8, 2) });
+  for (const [a, b] of runs(g.m.map((v) => v > 0.8), 0.01, 0.8, 1.0)) c.push({ kind: 'laugh', a, b, sev: sevOf(b - a, 2, 3) });
   // Loud: speech well above its surroundings (shouting), not laughter
   const K = g.d[0].length, L = new Float32Array(K).map((_, k) => Math.max(g.d[0][k], g.d[1][k]));
   const fast = gauss(L, 4), slow = gauss(L, 120);
@@ -56,7 +58,7 @@ export function findCandidates(an, g) {
   const ex = new Float32Array(K).map((_, k) => (vad50(k) > 0.6 && m50(k) < 0.3 ? fast[k] - slow[k] : 0));
   for (const [a, b] of runs(ex.map((v) => v > 10), 0.05, 0.5, 1.0)) {
     let s = 0; for (let k = Math.floor(a / 0.05); k < Math.ceil(b / 0.05); k++) s = Math.max(s, ex[k]);
-    c.push({ kind: 'loud', a, b, sev: sevOf(s, 10, 14) });
+    c.push({ kind: 'loud', a, b, sev: sevOf(s, 13, 16) });
   }
   // Bang: short peaks far above the level around them, outside speech
   const P = an.peakM, per = 10; // 50 ms of 5 ms bins
@@ -65,7 +67,7 @@ export function findCandidates(an, g) {
   const over = new Float32Array(K).map((_, k) => (vad50(k) < 0.5 && m50(k) < 0.3 ? pk[k] - base[k] : 0));
   for (const [a, b] of runs(over.map((v) => v > 26), 0.05, 0, 2.0)) {
     let s = 0; for (let k = Math.floor(a / 0.05); k < Math.ceil(b / 0.05) && k < K; k++) s = Math.max(s, over[k]);
-    c.push({ kind: 'bang', a: Math.max(0, a - 0.3), b: b + 0.3, sev: sevOf(s, 26, 32) });
+    c.push({ kind: 'bang', a: Math.max(0, a - 0.3), b: b + 0.3, sev: sevOf(s, 30, 36) });
   }
   return c;
 }
