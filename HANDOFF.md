@@ -42,6 +42,7 @@ Användarens beslut 2026-12-20:
 - Hellre eko än konstig röst, även i skratt.
 - Tystnaden i slutet ska vara helt tyst. Antal sekunder är inte bestämt, 2 används tills vidare.
 - Appen släpps under MIT-licens; delar från andra projekt behåller sina egna licenser (användarens beslut 2026-12-21).
+- Den tunga bearbetningen sparas i webbläsaren (cirka 1,4 GB per timme ljud) så att projekt öppnas direkt och avbruten bearbetning fortsätter; varje projekt kan frigöra sitt utrymme (användarens beslut 2026-12-22, F-020).
 - Förval och projekt sparas i webbläsaren utan cookie-ruta, eftersom inget lämnar datorn (användarens beslut 2026-12-21).
 
 ## One-time actions

@@ -19,9 +19,10 @@ Prioriterat för: synliga fel först, sedan det som sparar mest väntan.
 |---|---|---|---|
 | D-001 | Hög | Pågår 2026-12-20, claude/sound-test | Välj metoder för eko, läckage och nivåer. Kontrollera licens för både kod och modellvikter (gratis, kommersiellt bruk, får spridas vidare). Bygg ett testflöde och prova det på fritt licensierat tal. |
 | D-002 | Hög | Pågår 2026-12-20, väntar på lyssning | Ljudtest på riktigt material enligt docs/plan.md. |
-| B-019 | Medel | Öppen | Förvalskorten i Export-fönstret trycks ihop så att andra raden klipps (Speech + music, Work file), och raden bryts så att ett värde hamnar ensamt. Skärmdump från användaren 2026-12-21. |
-| F-020 | Medel | Öppen | Spara den tunga bearbetningen så att ett projekt inte bearbetas om varje gång det öppnas, och så att en avbruten bearbetning kan återupptas. Visa hur många procent som är klart i projektlistan. Kostar diskutrymme i webbläsaren (ungefär 1,4 GB per timme ljud). Önskat av användaren 2026-12-21. |
-| B-021 | Låg | Öppen | Med testets genererade ljud landar MP3-exporten på −19,6 LUFS i stället för −19 (mätt med ffmpeg, 2026-12-21). Kontrollera om det gäller riktiga avsnitt också. |
+| B-019 | Medel | Pågår 2026-12-22, claude/fervent-maxwell-fh84lo | Förvalskorten i Export-fönstret trycks ihop så att andra raden klipps (Speech + music, Work file), och raden bryts så att ett värde hamnar ensamt. Skärmdump från användaren 2026-12-21. |
+| F-020 | Medel | Pågår 2026-12-22, claude/fervent-maxwell-fh84lo | Spara den tunga bearbetningen så att ett projekt inte bearbetas om varje gång det öppnas, och så att en avbruten bearbetning kan återupptas. Visa hur många procent som är klart i projektlistan. Kostar diskutrymme i webbläsaren (ungefär 1,4 GB per timme ljud). Önskat av användaren 2026-12-21. |
+| B-021 | Låg | Pågår 2026-12-22, claude/fervent-maxwell-fh84lo | Med testets genererade ljud landar MP3-exporten på −19,6 LUFS i stället för −19 (mätt med ffmpeg, 2026-12-21). Kontrollera om det gäller riktiga avsnitt också. |
+| F-024 | Medel | Öppen | Dra i kanterna på översiktsremsan under ljudvågen för att zooma tidslinjen. Önskat av användaren 2026-12-22. |
 | F-023 | Låg | Väntar på lyssning | Linjera mickarna i tid innan de blandas i det bearbetade ljudet. Byggt men avstängt: mätningen hittade ingen tydlig kamfiltrering i det bearbetade ljudet (andra micken ligger cirka 18 dB lägre), och linjeringen ändrade ljudet med 19 %. Användaren jämför tre 90-sekundersklipp (2026-12-21). Slås på med `align: true` i ljudinställningarna. |
 | D-003 | Hög | Klar 2026-12-21 | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
 
