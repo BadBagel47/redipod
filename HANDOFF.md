@@ -49,7 +49,7 @@ Användarens beslut 2026-12-20:
 ## One-time actions
 
 - GitHub Pages från main, rotmappen: på (påslaget av användaren, kontrollerat 2026-12-21).
-- Egen adress redipod.trythis.one (2026-12-21): DNS klar (trythis-infra), CNAME-filen i repot tog adressen i bruk. https fungerar och den gamla adressen skickar vidare. Kvar för användaren: kryssa i Enforce HTTPS i Pages-inställningarna (agenten når inte den inställningen).
+- Egen adress redipod.trythis.one (2026-12-21): DNS klar (trythis-infra), CNAME-filen i repot tog adressen i bruk. https fungerar och den gamla adressen skickar vidare. Enforce HTTPS på (användaren 2026-12-22).
 - Projekt sparas per adress i webbläsaren. Projekt sparade på den gamla adressen syns inte på den nya; flytta dem med säkerhetskopia (.redipod).
 
 - Secret scanning med push protection och Dependabot security updates: på (kontrollerat 2026-12-20).
