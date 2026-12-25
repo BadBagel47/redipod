@@ -23,8 +23,10 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 
 ## Nästa steg
 
-1. Användaren provar appen på sin Mac: tid för bearbetning, minne, och om ljudet låter som v2-filen.
-2. Finjustera gränserna för Fewer i To check-listan (F-025) efter användarens lyssning.
+1. D-028 (Episod 6 ekigare): mätt på de två exporterade mp3-filerna (siffror i backloggen). Originalen (m4a) kom aldrig fram till molnmiljön 2026-12-25, troligen för stora. Be användaren ladda upp korta utdrag (cirka 5 min per original) eller en fil i taget. Ljud läggs utanför repot och tas bort efteråt.
+2. B-027 (export bara med studioljud): beslut fattat, körförslag väntar på "Kör A".
+3. F-025/B-026: användaren rapporterar antal per sort med Fewer och More för Episod 1; justera gränserna efter det.
+4. Användaren provar appen på sin Mac: tid för bearbetning, minne, sparad bearbetning.
 
 ## Decisions
 
