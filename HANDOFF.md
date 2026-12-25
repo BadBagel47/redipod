@@ -13,7 +13,7 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 
 - 2026-12-22: To check-listan har inget tak längre och ett val Fewer/More (F-025).
 - 2026-12-22: Bearbetningen sparas med projektet och fortsätter där den slutade (F-020). MP3-exporten landar på målnivån (B-021). Förvalskorten rättade (B-019).
-- 2026-12-21: Original spelas i stereo som inspelat (B-022), eftersom monoblandningen av mickarna lät metallisk. Linjering av mickarna i det bearbetade ljudet finns men är avstängd tills användaren har lyssnat (F-023).
+- 2026-12-21: Original spelas i stereo som inspelat (B-022), eftersom monoblandningen av mickarna lät metallisk. Linjering av mickarna i det bearbetade ljudet finns men är avstängd och parkerad (F-023, 2026-12-25).
 - 2026-12-21: Kortkommandon (F-018) med egna tangenter och säkerhetskopia av inställningar. Appen flyttad till https://redipod.trythis.one/.
 - 2026-12-21: Studioljudet finns i webbappen (F-007, F-008, F-013). Den tunga delen körs en gång per inspelning i workers, den lätta delen medan man lyssnar. Original/Processed med samma ljudstyrka (B), tre reglage med mått, Advanced med musikskydd, To check-lista med lokala justeringar, automatisk slutpunkt. Beskrivning och kontrollmätningar: docs/plan.md, avsnittet om ljudkedjan i webbappen.
 - 2026-12-21: Projekt sparas i webbläsaren (F-009): projektlista på startsidan, autospar, säkerhetskopia (.redipod) som öppnas som en inspelning, byt namn, ta bort med Ångra, varningar för inspelningsproblem, senaste ljudinställningar och röstnamn återanvänds.
@@ -23,7 +23,7 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 
 ## Nästa steg
 
-1. D-028 (Episod 6 ekigare): mätt på de två exporterade mp3-filerna (siffror i backloggen). Originalen (m4a) kom aldrig fram till molnmiljön 2026-12-25, troligen för stora. Be användaren ladda upp korta utdrag (cirka 5 min per original) eller en fil i taget. Ljud läggs utanför repot och tas bort efteråt.
+1. D-028 (Episod 6 ekigare): först läser användaren av Exported och reglagen i båda projekten (se backloggen), sedan originalen om det behövs. Mätt på de två exporterade mp3-filerna (siffror i backloggen). Originalen (m4a) kom aldrig fram till molnmiljön 2026-12-25, troligen för stora. Be användaren ladda upp korta utdrag (cirka 5 min per original) eller en fil i taget. Ljud läggs utanför repot och tas bort efteråt.
 2. B-027 (export bara med studioljud): beslut fattat, körförslag väntar på "Kör A".
 3. F-025/B-026: användaren rapporterar antal per sort med Fewer och More för Episod 1; justera gränserna efter det.
 4. Användaren provar appen på sin Mac: tid för bearbetning, minne, sparad bearbetning.
