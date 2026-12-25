@@ -23,7 +23,7 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 
 ## Nästa steg
 
-1. D-028/B-029 (Episod 6 ekigare): utrett, se docs/plan.md. Omgång 1 lyssnad (B och C lika, eko kvar i bakgrunden). Användaren lyssnar på omgång 2: Original, A, D och E av 40 s ur ep 6 (local/lyssna, inte i git, försvinner med molnmiljön). Sedan körförslag för B-029. Originalutdragen finns bara i den sessionen och tas bort när arbetet är klart.
+1. D-031 (starkare ekoborttagning för inspelningar som ep 6): körförslag väntar på "Kör B". Orsaken är utredd (D-028): mer rumseko i inspelningen, och varianter av dagens kedja hjälper inte hörbart. Originalutdragen finns bara i sessionen 2026-12-25; annars behöver användaren skicka utdrag igen (4–6 min per fil fungerade).
 2. B-027 (export bara med studioljud): beslut fattat, körförslag väntar på "Kör A".
 3. F-025/B-026: användaren rapporterar antal per sort med Fewer och More för Episod 1; justera gränserna efter det.
 4. Användaren provar appen på sin Mac: tid för bearbetning, minne, sparad bearbetning.

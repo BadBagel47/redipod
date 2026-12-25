@@ -5,10 +5,14 @@ Bakgrund och ljudkrav: [docs/plan.md](docs/plan.md)
 
 ## Proposed runs
 
-Prioriterat för: undvika en dålig fil av misstag.
+Prioriterat för: undvika en dålig fil av misstag, sedan ekot i avsnitt som Episod 6.
 
 - **A** – standardmodell, medel – Export bara med studioljud
   - B-027 – Export före färdig bearbetning väntar och körs när den är klar, med förlopp och möjlighet att avbryta; originalet kan inte exporteras
+- **B** – stark modell, hög – Prov av starkare ekoborttagning
+  - D-031 – Prova fria metoder på utdraget ur Episod 6 och ge lyssningsklipp mot dagens version och Episod 1; appen ändras inte
+
+Agentens förslag: F-030 (varning för mickplacering)
 
 ## Open
 
@@ -17,8 +21,8 @@ Prioriterat för: undvika en dålig fil av misstag.
 | D-001 | Hög | Pågår 2026-12-20, claude/sound-test | Välj metoder för eko, läckage och nivåer. Kontrollera licens för både kod och modellvikter (gratis, kommersiellt bruk, får spridas vidare). Bygg ett testflöde och prova det på fritt licensierat tal. |
 | D-002 | Hög | Pågår 2026-12-20, väntar på lyssning | Ljudtest på riktigt material enligt docs/plan.md. |
 | B-027 | Medel | Öppen | Export innan bearbetningen är klar ger idag ljudet som inspelat, blandat till mono av båda mickarna, vilket kan låta metalliskt (som B-022). Beslut 2026-12-25: bara studioljudet kan exporteras; exporten väntar på bearbetningen och körs när den är klar. |
-| D-028 | Hög | Väntar på lyssning | Varför lät den färdiga versionen av ep 6 ekigare än ep 1 (användaren 2026-12-25)? Utrett med originalutdrag ur ep 1–6: ep 6 är inspelad på ett annat sätt. Båda kanalerna hör båda rösterna nästan lika starkt, med ett litet avstånd mellan mickarna, troligen telefonens egna mickar eller två mickar bredvid varandra i stället för en per person. Inspelningen är ekigare, och appen förvärrar det (B-029). Reglagen är lika och båda märkta Exported. Mätning: docs/plan.md. Omgång 1 (A, B, C) lyssnad: B och C låter lika, ekot i bakgrunden kvar. Omgång 2 väntar på lyssning. |
-| B-029 | Hög | Öppen, väntar på lyssning (D-028) | När mickarna hör båda rösterna nästan lika starkt (ep 6) blandas båda in 77 % av taltiden (5–23 % i ep 1–5), vilket släcker ut delar av rösten, och röst 2 känns inte igen så nivåerna blir fel (mic 1 får cirka 7 dB mer). Åtgärd: känn igen sådana inspelningar, linjera kanalerna per röst innan de läggs ihop och jämna nivån på den sammanlagda signalen. Version C (extra ekosteg) förkastad 2026-12-25: hördes inte som bättre och gör bakgrunden mer uppbruten. Omgång 2 med D (utan AI-steget) och E (jämn dämpning) väntar på lyssning. Ep 1–5 ska låta oförändrat. |
+| B-029 | Låg | Öppen, bygger på D-031 | När mickarna hör båda rösterna nästan lika starkt (ep 6) blandas båda in 77 % av taltiden (5–23 % i ep 1–5), och röst 2 känns inte igen så nivåerna blir fel (mic 1 får cirka 7 dB mer). Åtgärd: känn igen sådana inspelningar automatiskt, linjera kanalerna per röst innan de läggs ihop och jämna nivån på den sammanlagda signalen. Användaren hörde ingen tydlig skillnad på ekot med linjering (D, E), så åtgärden löser inte ekot. Ep 1–5 ska låta oförändrat. |
+| D-031 | Hög | Öppen | Prova en starkare ekoborttagning för inspelningar som ep 6, eftersom dagens metoder inte räcker (D-028). Licens för kod och modellvikter kontrolleras först (gratis, kommersiellt bruk, får spridas vidare), liksom att den går att köra i webbläsaren. Jämförs med ep 1 genom lyssning. Rösterna får inte låta konstgjorda. Användaren vill att appen sköter detta själv (2026-12-25). |
 | F-030 | Medel | Agentens förslag | Varna när en inspelning öppnas om mickarna inte verkar sitta på varsin person, så att det kan rättas till nästa gång. |
 | D-003 | Hög | Klar 2026-12-21 | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
 
@@ -33,6 +37,7 @@ Prioriterat för: undvika en dålig fil av misstag.
 
 ## Done
 
+- 2026-12-25: D-028 klar (utredning). Ep 6 låter ekigare än ep 1 för att inspelningen har mer rumseko: båda mickarna hör båda rösterna nästan lika starkt. Reglagen var lika och båda avsnitten exporterade med studioljud. Användaren lyssnade på två omgångar: rösterna låter inte robotlika, A, D och E är väldigt lika, bättre än utan ekoreducering men betydligt sämre än ep 1. Hur ep 6 spelades in går troligen inte att få reda på. Mätning: docs/plan.md. Fortsätter i D-031 och B-029.
 - 2026-12-22: B-026 rättad, väntar på användarens siffror. Quiet-regeln räknade antal förlorade talramar i stället för andel och slog till på en enda förlorad ram på 32 ms; nu krävs att minst halva talet försvinner (More) eller 80 % i minst 1 s (Fewer). Svagt tal: 14/18 dB under det vanliga i 1/1,5 s. Laugh 2/3 s, Loud 13/16 dB, Bang 30/36 dB (More/Fewer). Sorterna i To check visar antal. Med Fewer gav Episod 1 79 och med More 140 före rättningen.
 - 2026-12-22: F-025 klar. Inget tak per sort; varje kandidat får en svårighetsgrad, och Fewer (standard) visar bara tydliga fall medan More även visar gränsfall (ungefär de gamla gränserna). Valet sitter i To check-kortet och sparas i webbläsaren. Gränserna för Fewer är satta utan riktigt poddljud och kan behöva justeras efter användarens lyssning. Ett ställe behåller sin avbockning när man byter mellan Fewer och More; tidigare avbockningar kan ha nollställts av den nya nyckeln.
 - 2026-12-22: F-024 klar. Kanterna på rutan i översiktsremsan har grepp och går att dra för att zooma; mitten flyttar som förut. Användaren har provat: greppen är bra (2026-12-22).
