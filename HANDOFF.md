@@ -24,7 +24,7 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 
 ## Nästa steg
 
-1. D-031 (starkare ekoborttagning för inspelningar som ep 6): användaren tycker att F och G är mycket bättre än förut och lyssnar på mellanstegen H och I (local/lyssna, inte i git, försvinner med molnmiljön). Efter valet: körförslag för att bygga in det tillsammans med B-029, bara för sådana inspelningar. Recepten finns i docs/plan.md. Originalutdragen finns bara i sessionen 2026-12-25.
+1. D-031 (starkare ekoborttagning för inspelningar som ep 6): användaren tycker att F och G är mycket bättre än förut och lyssnar på mellanstegen H, I och J (I med justerad klang) (local/lyssna, inte i git, försvinner med molnmiljön). Efter valet: körförslag för att bygga in det tillsammans med B-029, bara för sådana inspelningar. Recepten finns i docs/plan.md. Originalutdragen finns bara i sessionen 2026-12-25.
 2. B-029 (mickar som hör båda rösterna) bygger på D-031.
 3. F-025/B-026: användaren rapporterar antal per sort med Fewer och More för Episod 1; justera gränserna efter det.
 4. Användaren provar appen på sin Mac: tid för bearbetning, minne, sparad bearbetning.
