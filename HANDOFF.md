@@ -24,7 +24,7 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 
 ## Nästa steg
 
-1. F-032 och B-029 (mindre eko när mickarna hör båda rösterna): version F vald, körförslag väntar på "Kör A". Recept i docs/plan.md. Originalutdragen (ep 1–6) och prototypen finns bara i sessionen 2026-12-25.
+1. F-032 och B-029 (mindre eko när mickarna hör båda rösterna): version F vald, men användaren lyssnar först på tre starkare kandidater (K, M, L i docs/plan.md, klipp i local/lyssna). Sedan "Kör A". Recept i docs/plan.md. Originalutdragen (ep 1–6) och prototypen finns bara i sessionen 2026-12-25.
 3. F-025/B-026: användaren rapporterar antal per sort med Fewer och More för Episod 1; justera gränserna efter det.
 4. Användaren provar appen på sin Mac: tid för bearbetning, minne, sparad bearbetning.
 

@@ -224,3 +224,13 @@ Provat på 16–50 s ur ep 6, utanför repot. Inget är tillagt i appen.
 - Klang: färdiga ep 1–5 skiljer sig bara 0,2–2 dB från varandra i långtidsspektrum. Ep 6 (version I) har cirka 8 dB mindre bas runt 100 Hz och 4–6 dB mer diskant över 6 kHz. Version J = I plus automatisk klangjustering mot medelvärdet av ep 1–5: 70 % av skillnaden, högst +6 och −4 dB, ingen höjning under cirka 70 Hz, utjämnad över cirka en halv oktav. Väntar på lyssning.
 - Användaren om F, I och J: svårt att höra någon stor skillnad, inget låter som att rösterna stryps. Vald version: F, eftersom den är enklast och tappar minst tal av dem (0,79 % mot 1,11 % för I). Det extra ekosteget (I) och klangjusteringen (J) används inte.
 - Ursprung för sala75, läst 2026-12-25 i https://github.com/hernan-lc/fastenhancer-students: vikterna släpps under MIT, arkitekturen FastEnhancer är MIT, läraren Inworld Voice Isolator är Apache-2.0. Träningsdata: LibriTTS (CC BY 4.0), VCTK, samt 34 timmar brus och 1 414 rumssvar "från offentliga källor" som inte namnges i de rapporter som lästes. Tidigare uppgift om att träningsdata inte är redovisad var alltså delvis fel.
+
+### Fler ekomodeller (2026-12-25), på användarens fråga
+
+Provat på 18 s ur ep 6 (34–52 s i utdraget), genom appens mix med 10 % zs kvar.
+
+- **dereverb-room** (audiojs/dereverb-room, original anvuew/dereverb_room, BS-RoFormer): 60 MB ONNX, licens GPL-3.0, gjord för rumseko på en röst i mono. Dämpar, återskapar inte. Cirka 1,6–2,8 gånger längre tid än ljudet i molnmiljön (2–4 kärnor); inte provad i webbläsare. Version K = på zs, version M = direkt på linjerat original.
+- **restore** (audiojs/restore): 36 MB ONNX, OpenRAIL (kommersiellt bruk tillåtet, men användningsvillkor följer med modellen och ljudet; ett rumsmaterial saknar licens). Mycket snabb. Ändrar både styrka och fas i spektrum. Version L = på zs.
+- Uteslutna: desert-ant-labs/clear (egen licens, betallicens vid större användning). Sidon (MIT) och liknande generativa modeller återskapar rösten som vibr och är inte provade.
+- Inte provad: NVIDIA RE-USE (OpenMDW-1.1, 9,6 miljoner parametrar, finns för WebGPU).
+- Tappat tal på samma 18 s: F 0,90 %, K 0,67 %, M 0 %, L 0,22 %. Väntar på lyssning; valet avgör vilken modell F-032 använder.
