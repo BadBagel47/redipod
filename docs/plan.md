@@ -185,3 +185,10 @@ Originalutdrag på 4,5–6,4 minuter ur varje avsnitt, körda genom appen med st
 - Prototyp utanför repot, på z och zs: tidsskillnad per 100 ms ur korskorrelation (300–4000 Hz, fönster 0,4 s, utjämnad), två lägen (medianerna för varje röst), kanalerna linjeras per röst och viktas 55/45 respektive 40/60, sedan som en enda kanal genom mixen (version B). Version C lägger till ett extra efterklangssteg: samma metod som supGain, t60 0,5 s, beta 1,3 och golv −6 dB för z, 1,0 och −4 dB för zs, diskanten över 4–6 kHz högst −2,5 dB.
 - Resultat i 1–4 kHz, tid till −20 dB: som idag 140 ms, B 155 ms, C 100 ms, ep 1 115 ms. Diskanten 8–14 kHz blir 3,5–4 dB lägre i B och C, nära ep 1. Tal som taldetekteringen tappar: 0,43 % idag, B 0,45 %, C 0,70 %.
 - B ändrar alltså klangen men inte ekots längd; det gör bara C. Om rösterna låter naturliga i C måste avgöras genom lyssning.
+
+### Lyssning på Episod 6, omgång 1 och omgång 2 (2026-12-25)
+
+- Användaren: ingen direkt skillnad mellan B och C, Episod 1 är betydligt bättre. En ekoliknande effekt ligger kvar i bakgrunden. Rösterna låter inte robotlika, men bakgrunden gör det lite; det kan vara rumseko.
+- Mått på hur ojämnt spektrum är i ekosvansarna (1–4 kHz, kurtosis, högre = mer uppbrutet): ep 1 original 5,3 och färdig 5,8. Ep 6 original 6,2, som idag 7,2, C 8,2. Pauserna i ep 6 blir dessutom mycket tysta (−57 dB under talet mot −45 i ep 1), så ekot hörs komma och gå med orden.
+- Tolkning: mest rumseko från inspelningen, men AI-steget bryter upp det så att bakgrunden låter konstgjord. Mer av samma ekodämpning (C) gör det värre och ska inte användas.
+- Omgång 2: D = linjerade kanaler utan AI-steget (zs), 6,5. E = zs med AI-stegets dämpning bara som jämna, breda band (halvoktav, utjämnat cirka 17 ms), högst 20 dB, 6,7 med pauser på −55 dB. Väntar på lyssning.
