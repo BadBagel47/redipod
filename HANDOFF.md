@@ -1,6 +1,6 @@
 # HANDOFF
 
-Rules version: 1.18
+Rules version: 1.21
 Inventory: 2026-12-20
 Project language: English (product text and README; default for new projects, the user has not chosen otherwise)
 Publishing method: GitHub Pages from main, root folder, at https://redipod.trythis.one/ (CNAME file in the repo; DNS owned by trythis-infra). A push to main publishes (on since 2026-12-21, checked in the cloud browser). The old address https://badbagel47.github.io/redipod/ should redirect once the custom domain is set.
@@ -58,7 +58,8 @@ Användarens beslut 2026-12-20:
 - Projekt sparas per adress i webbläsaren. Projekt sparade på den gamla adressen syns inte på den nya; flytta dem med säkerhetskopia (.redipod).
 
 - Secret scanning med push protection och Dependabot security updates: på (kontrollerat 2026-12-20).
-- Dependabot alerts: kunde inte läsas från agentens miljö 2026-12-20.
+- Dependabot alerts: läsbara från agentens miljö, inga öppna larm (2026-12-25). Secret scanning-larm kan inte läsas därifrån.
+- Pekfil: CLAUDE.md finns. Påminnelse om go-ahead-regeln (.claude/settings.json från mallen i agent-rules): väntar på användaren, agentens miljö tillåter inte att den skrivs (2026-12-25).
 - CodeQL: arbetsflöde .github/workflows/codeql.yml tillagt 2026-12-21 (avancerad setup, mappen vendor undantagen). Första körningen lyckades 2026-12-21. Larmen kan inte läsas från agentens miljö; de syns under Security i repot.
 
 ## Miljö
