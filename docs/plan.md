@@ -166,3 +166,22 @@ Kedjan är den valda versionen från ljudtesterna (Mindre eko, klarare s-ljud, m
 - **Helt avsnitt 1 i appen** (headless Chromium, 2 workers på agentens 2 långsamma kärnor): bearbetning 17,6 min, export 82 s. Exporten jämförd med ljudtestets v2-fil: korrelation 0,996–0,999 på fem ställen, nivåskillnad högst 0,07 dB, samma längd och ljudstyrka. Bara 0,34 % av talet tappas av AI-steget (mätt före mix och torra pauser). To check gav 19 ställen: 7 Quiet, 6 Loud, 6 Laugh.
 - **Ljudstyrka vid export**: begränsaren sänkte ljudstyrkan till −19,6 LUFS (samma som v2-filen). Exporten mäter nu igen efter begränsaren och höjer en gång till, vilket ger −19,0 på avsnitt 1.
 - **Mickarnas fördröjning (2026-12-21)**: varje röst når den andra micken 2,3–2,7 ms senare (GCC-PHAT, avsnitt 1). Det glider ±10 samplingar över tid när personerna rör sig. Blandas mickarna lika starkt blir det ett kamfilter med hack var ~400 Hz, som låter ihåligt eller metalliskt. Därför spelas Original i stereo. I det bearbetade ljudet ligger den andra micken cirka 18 dB lägre och cepstrum visade ingen tydlig kamtopp. Linjering per röst med en följd fördröjning (`js/engine/lags.js`) ändrade ljudet 19 % och gav en ny topp kring 1,5–2 ms, så den är avstängd tills ett lyssningstest avgör.
+
+## Episod 6 jämförd med 1–5 (D-028), 2026-12-25
+
+Originalutdrag på 4,5–6,4 minuter ur varje avsnitt, körda genom appen med standardinställningar.
+
+| | Ep 1–5 | Ep 6 |
+|---|---|---|
+| Fördröjning mellan mickarna | 2,2–2,9 ms, byter tecken med vem som pratar | −0,54 ms för den ena rösten, cirka 0,06 ms för den andra |
+| Nivåskillnad mellan mickarna i tal | oftast 4–11 dB | oftast under 3 dB |
+| Fall efter ord, original 1–4 kHz, tid till −20 dB | 195–215 ms | 220–235 ms |
+| Samma efter 100 ms, original (ep 1 mot ep 6) | −13 till −14,5 dB | −11 till −11,6 dB |
+| Taltid med båda mickarna öppna (inom 6 dB) i mixen | 5–23 % | 77 % |
+| Bas 60–150 Hz efter bearbetning, relativt 200 Hz–4 kHz | −9 till −11 dB | −17 dB |
+
+- Tolkning: 0,54 ms motsvarar cirka 18 cm. Det passar en apparat med två mickar, eller två mickar bredvid varandra, inte en mick per person. Inte bekräftat av dem som spelade in.
+- Appens val av mick och nivåkurvor bygger på att varje röst är starkare i sin egen mick. I ep 6 hittas därför nästan ingen röst 2, och mic 1 får cirka 7 dB mer förstärkning.
+- Prototyp utanför repot, på z och zs: tidsskillnad per 100 ms ur korskorrelation (300–4000 Hz, fönster 0,4 s, utjämnad), två lägen (medianerna för varje röst), kanalerna linjeras per röst och viktas 55/45 respektive 40/60, sedan som en enda kanal genom mixen (version B). Version C lägger till ett extra efterklangssteg: samma metod som supGain, t60 0,5 s, beta 1,3 och golv −6 dB för z, 1,0 och −4 dB för zs, diskanten över 4–6 kHz högst −2,5 dB.
+- Resultat i 1–4 kHz, tid till −20 dB: som idag 140 ms, B 155 ms, C 100 ms, ep 1 115 ms. Diskanten 8–14 kHz blir 3,5–4 dB lägre i B och C, nära ep 1. Tal som taldetekteringen tappar: 0,43 % idag, B 0,45 %, C 0,70 %.
+- B ändrar alltså klangen men inte ekots längd; det gör bara C. Om rösterna låter naturliga i C måste avgöras genom lyssning.
