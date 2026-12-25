@@ -212,3 +212,11 @@ Provat på 16–50 s ur ep 6, utanför repot. Inget är tillagt i appen.
 - Mätvärdena för efterklang varierar mycket mellan korta utdrag, så lyssning avgör.
 - vibr kördes 2026-12-25 på 16 s efter användarens godkännande. Basen kommer tillbaka (60–150 Hz från −22 till −15 dB, ep 1 cirka −10), dalarna mellan stavelserna blir något djupare än i dag, och talförlusten är 0,25–0,5 % mot 0,5 % i dag. Efterklangen efter ord mäter inte bättre. Rösten återskapas (6 dB avvikelse i starkt tal mot 2,7 i dag), så klangen kan ändras.
 - Hastighet cirka 1,2 minuter per minut ljud i molnmiljön (4 kärnor, utan webbläsare). Modellerna blir cirka 0,9 GB i halv precision och är inte provade i webbläsare. Klipp: A, vibr på linjerat original, vibr efter WPE, ep 1.
+
+### Lyssning på F och G, och mellanstegen H och I (2026-12-25)
+
+- Användaren: F och G är mycket bättre än allt som hörts i ep 6 tidigare, och inget låter som robotar. F har lite mer rumsljud och behagligare röster. G har mindre eko, men rösterna låter som att de stryps snabbt för att ekot ska försvinna. Ett mellansteg är värt att prova.
+- F i detalj: zs-kanalerna linjerade per röst (se version B under D-028), genom sala75 (melser/fastenhancer-students-onnx, sha256 043dc8e21cfeb628b98477514e0b51d46536a5dcbab847ab3dbcd9639bc83320, 48 kHz mono, block om 320 samplingar, 704 samplingars fördröjning, ingången normaliserad till topp 0,7), 90 % modell och 10 % zs, sedan mixen som en kanal.
+- G i detalj: F gånger en dämpning räknad på F (STFT 2048/512, sen efterklang från 4 ramar, t60 0,8 s, beta 1,8, golv −12 dB, utjämnad 1,5 band och 1 ram), full mellan 220 och 1800 Hz, noll under 120 och över 3000 Hz.
+- H: samma dämpning som G men halverad i dB. I: beta 1,6 och golv −9 dB, där dämpningen släpper direkt men går in långsamt (tidskonstant 90 ms), för att rösterna inte ska strypas.
+- Dämpning i tal 250–1200 Hz: H −3,7 dB, I −4,2 dB, G −7,5 dB. Snabbaste stängning per ram: H −1,5 dB, I −0,7 dB, G −3,0 dB. Tappat tal: idag 0,16 %, F 0,79 %, H och I 1,11 %, G 1,42 %.
