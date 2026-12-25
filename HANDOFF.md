@@ -11,6 +11,7 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 
 ## Nuläge
 
+- 2026-12-25: Export ger bara studioljudet och väntar på bearbetningen om den inte är klar (B-027).
 - 2026-12-22: To check-listan har inget tak längre och ett val Fewer/More (F-025).
 - 2026-12-22: Bearbetningen sparas med projektet och fortsätter där den slutade (F-020). MP3-exporten landar på målnivån (B-021). Förvalskorten rättade (B-019).
 - 2026-12-21: Original spelas i stereo som inspelat (B-022), eftersom monoblandningen av mickarna lät metallisk. Linjering av mickarna i det bearbetade ljudet finns men är avstängd och parkerad (F-023, 2026-12-25).
@@ -23,8 +24,8 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 
 ## Nästa steg
 
-1. D-031 (starkare ekoborttagning för inspelningar som ep 6): körförslag väntar på "Kör B". Orsaken är utredd (D-028): mer rumseko i inspelningen, och varianter av dagens kedja hjälper inte hörbart. Originalutdragen finns bara i sessionen 2026-12-25; annars behöver användaren skicka utdrag igen (4–6 min per fil fungerade).
-2. B-027 (export bara med studioljud): beslut fattat, körförslag väntar på "Kör A".
+1. D-031 (starkare ekoborttagning för inspelningar som ep 6): användaren lyssnar på version F och G mot dagens (local/lyssna, inte i git, försvinner med molnmiljön). Ingen metod mätte tydligt bättre. Beslut efter lyssning: bygg in, fortsätt leta eller godta. Originalutdragen finns bara i sessionen 2026-12-25; annars behöver användaren skicka utdrag igen (4–6 min per fil fungerade).
+2. B-029 (mickar som hör båda rösterna) bygger på D-031.
 3. F-025/B-026: användaren rapporterar antal per sort med Fewer och More för Episod 1; justera gränserna efter det.
 4. Användaren provar appen på sin Mac: tid för bearbetning, minne, sparad bearbetning.
 

@@ -193,3 +193,20 @@ Originalutdrag på 4,5–6,4 minuter ur varje avsnitt, körda genom appen med st
 - Tolkning: mest rumseko från inspelningen, men AI-steget bryter upp det så att bakgrunden låter konstgjord. Mer av samma ekodämpning (C) gör det värre och ska inte användas.
 - Omgång 2: D = linjerade kanaler utan AI-steget (zs), 6,5. E = zs med AI-stegets dämpning bara som jämna, breda band (halvoktav, utjämnat cirka 17 ms), högst 20 dB, 6,7 med pauser på −55 dB. Väntar på lyssning.
 - Användaren efter omgång 2: det är rumseko, inte robotljud. A, D och E är väldigt lika, alla bättre än utan ekoreducering men betydligt sämre än ep 1. Tolkningen ovan om AI-steget stämde alltså inte med det som hörs. Justeringar av dagens kedja räcker inte för ep 6.
+
+## Prov av starkare ekoborttagning (D-031), 2026-12-25
+
+Provat på 16–50 s ur ep 6, utanför repot. Inget är tillagt i appen.
+
+| Metod | Licens enligt källan | Resultat |
+|---|---|---|
+| FastEnhancer Students (tono9, sala75, mix90), cirka 2 MB, ONNX | MIT; läraren Apache-2.0; träningsdata inte redovisad | Snabb (cirka 3 gånger realtid på en långsam kärna). Tystar pauserna helt men ändrar talet lite |
+| Inworld Voice Isolator v1, 256 MB | Apache-2.0; delvis inköpt träningsdata | Tar bort mindre eko än dagens kedja, cirka 8 gånger långsammare än realtid här |
+| MossFormer2_SE_48K, 227 MB, ONNX | Apache-2.0 | Nästan ingen effekt på ekot |
+| WPE med 30–40 steg och ändrad viktning | egen kod | Ingen tydlig förbättring mot 12 steg |
+| vibr (generativ), 578 MB plus WavLM-large | Apache-2.0; WavLM troligen CC BY-SA 3.0, inte kontrollerat | Inte körd, agentens miljö stoppade den. Troligen för tung för webbläsaren |
+
+- Version F: linjerade kanaler (zs), sala75 och 10 % av zs kvar. Mäter ungefär som idag.
+- Version G: F plus extra dämpning av sen efterklang i cirka 150–2500 Hz (t60 0,8 s, beta 1,8, golv −12 dB). Djupare dalar mellan stavelserna, men tappar mer tal.
+- Tal som taldetekteringen tappar på samma 50 s: idag 0,16 %, F 0,79 %, G 1,42 %.
+- Mätvärdena för efterklang varierar mycket mellan korta utdrag, så lyssning avgör.

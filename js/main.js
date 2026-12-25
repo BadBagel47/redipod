@@ -398,6 +398,8 @@ async function startProcessing() {
   }
 }
 
+const timeLeft = (s) => `about ${s < 90 ? Math.max(1, Math.round(s / 10) * 10) + ' s' : Math.round(s / 60) + ' min'} left`;
+
 function renderProc() {
   const p = app.proc, box = $('procBox');
   box.hidden = p.state === 'done';
@@ -409,7 +411,7 @@ function renderProc() {
     $('procTitle').textContent = p.loading ? 'Loading saved studio sound' : 'Preparing studio sound';
     $('procFill').style.width = Math.max(2, pc) + '%';
     $('procBar').setAttribute('aria-valuenow', pc);
-    $('procLeft').textContent = p.left == null ? nb(`${pc} %`) : nb(`${pc} % · about ${p.left < 90 ? Math.max(1, Math.round(p.left / 10) * 10) + ' s' : Math.round(p.left / 60) + ' min'} left`);
+    $('procLeft').textContent = p.left == null ? nb(`${pc} %`) : nb(`${pc} % · ${timeLeft(p.left)}`);
     $('procNote').textContent = 'Runs on this computer. You can listen and cut in the meantime.';
     $('modeProcessedText').textContent = nb(`Processed ${pc} %`);
   } else if (p.state === 'error') {
@@ -425,6 +427,7 @@ function renderProc() {
   for (const id of ['echoRange', 'balRange', 'keepRange', 'musicCheck', 'resetSoundBtn']) $(id).disabled = !ready;
   $('adjustSelBtn').disabled = !ready || !app.view?.selection;
   setMode(app.mode, false);
+  syncExportWait();
 }
 
 function effectiveMode() { return app.snd?.ready ? app.mode : 'original'; }
@@ -933,15 +936,20 @@ function renderExport() {
   $('helpCh').textContent = draft.channels === 1 ? 'Voices in the middle.' : 'Same sound in both channels.';
   $('helpRate').textContent = 'Apple recommends 96–128 for mono.';
   $('silValue').textContent = nb(`${draft.silence} s`);
-  const note = $('exportNote');
-  note.hidden = !!app.snd.ready;
-  if (app.proc.state === 'running') note.textContent = nb(`The studio sound is still being prepared (${Math.round(app.proc.frac * 100)} %). Exporting now gives the sound as recorded.`);
-  else if (!app.snd.ready) note.textContent = 'The studio sound is not available. Exporting gives the sound as recorded.';
+  renderExportNote();
   const kept = app.edits.keptDuration(), total = kept + draft.silence;
   const mb = draft.format === 'mp3' ? (total * draft.kbps) / 8 / 1000 : (total * RATE * 3 * draft.channels) / 1e6;
   const ext = draft.format;
   const cuts = app.edits.activeCuts().length;
   $('exportSummary').innerHTML = `<span>Length <b>${fmtTime(total)}</b></span><span>About <b>${nb(Math.max(1, Math.round(mb)) + ' MB')}</b></span><span>${cuts} ${cuts === 1 ? 'cut' : 'cuts'}</span><span>.${ext}</span>`;
+}
+
+function renderExportNote() {
+  const note = $('exportNote');
+  note.hidden = !!app.snd.ready || !!exportWait;
+  note.textContent = app.proc.state === 'error'
+    ? 'The studio sound stopped before it was ready. Export prepares the rest first.'
+    : `The studio sound is ${nb(Math.round((app.proc.frac || 0) * 100) + ' %')} ready. The export waits for it.`;
 }
 
 function presetButton(p, own) {
@@ -981,27 +989,66 @@ function syncPresetLabel() {
   if (app.snd) { renderLevels(app.edits.segments()); remeasure(); }
 }
 
-function setExportBusy(busy) {
+/** While waiting for the studio sound, Cancel and Close still work. */
+function setExportBusy(busy, waiting = false) {
   app.exporting = busy;
-  for (const b of $('exportForm').querySelectorAll('button, input')) b.disabled = busy;
+  for (const b of $('exportForm').querySelectorAll('button, input')) b.disabled = busy && !(waiting && b.value === 'cancel');
+}
+
+// B-027: only the studio sound is exported, so an early export waits until it is ready
+let exportWait = null;
+
+/** Resolves with 'ready', 'error' or 'cancelled' (the dialog was closed). */
+function waitForStudioSound() {
+  if (app.proc.state === 'error') startProcessing();
+  return new Promise((resolve) => { exportWait = resolve; syncExportWait(); });
+}
+
+function endExportWait(result) {
+  const resolve = exportWait;
+  exportWait = null;
+  resolve?.(result);
+}
+
+/** Called whenever the preparation moves on. */
+function syncExportWait() {
+  if (!$('exportDialog').open) return;
+  renderExportNote();
+  if (!exportWait) return;
+  const p = app.proc;
+  if (app.snd.ready) endExportWait('ready');
+  else if (p.state === 'error') endExportWait('error');
+  else {
+    const pc = Math.round((p.frac || 0) * 100);
+    $('exportFill').style.width = pc + '%';
+    $('exportStatus').textContent = `Waiting for the studio sound, ${nb(pc + ' %')}${p.left == null ? '' : ` · ${nb(timeLeft(p.left))}`}`;
+  }
 }
 
 async function doExport() {
   if (app.exporting) return;
   const p = { ...draft };
   const name = ($('fileNameInput').value.trim() || 'episode').replace(/[\\/:*?"<>|]+/g, '-').replace(/\.(mp3|wav)$/i, '');
+  const fill = $('exportFill'), status = $('exportStatus');
+  $('exportProgress').hidden = false;
+  if (!app.snd.ready) {
+    setExportBusy(true, true);
+    const result = await waitForStudioSound();
+    setExportBusy(false);
+    if (result === 'cancelled') return;
+    renderExport();
+    if (result === 'error') { status.textContent = 'The studio sound could not be prepared, so nothing was exported.'; return; }
+  }
   const segs = app.edits.segments();
   stopPlayback();
   setExportBusy(true);
-  $('exportProgress').hidden = false;
-  const fill = $('exportFill'), status = $('exportStatus');
   const progress = (f, text) => { fill.style.width = Math.round(f * 100) + '%'; status.textContent = text; };
   try {
-    const st = app.edits.state, mode = app.snd.ready ? 'processed' : 'original';
-    progress(0, mode === 'processed' ? 'Making the studio sound' : 'Putting the parts together');
+    const st = app.edits.state;
+    progress(0, 'Making the studio sound');
     const sound = { ...st.sound, music: st.sound.music || !!p.music };
-    const mono = await renderTrack((a, b) => renderRange(app.snd, a, b, sound, st.adj, mode), segs,
-      (f) => progress(f * 0.45, mode === 'processed' ? 'Making the studio sound' : 'Putting the parts together'));
+    const mono = await renderTrack((a, b) => renderRange(app.snd, a, b, sound, st.adj), segs,
+      (f) => progress(f * 0.45, 'Making the studio sound'));
     const measured = lufsOf(kBlocks(mono));
     // Target loudness, or the recording's own loudness when the preset keeps the level
     const target = p.lufs != null ? p.lufs - (p.channels === 2 ? 3.01 : 0) : loudness(app.an.blocks, segs);
@@ -1033,7 +1080,7 @@ async function doExport() {
     }
     progress(1, 'Done');
     download(blob, `${name}.${p.format}`);
-    if (app.project && mode === 'processed') { app.project.exported = Date.now(); savePending = true; saveNow(); }
+    if (app.project) { app.project.exported = Date.now(); savePending = true; saveNow(); }
     $('exportDialog').close();
     toast(`Saved ${name}.${p.format}`);
   } catch (err) {
@@ -1328,8 +1375,8 @@ function bind() {
   $('exportBtn').addEventListener('click', openExport);
   $('presetBtn').addEventListener('click', openExport);
   $('doExportBtn').addEventListener('click', doExport);
-  $('exportDialog').addEventListener('cancel', (e) => { if (app.exporting) e.preventDefault(); });
-  $('exportDialog').addEventListener('close', () => { $('presetUndo').hidden = true; });
+  $('exportDialog').addEventListener('cancel', (e) => { if (app.exporting && !exportWait) e.preventDefault(); });
+  $('exportDialog').addEventListener('close', () => { $('presetUndo').hidden = true; endExportWait('cancelled'); });
   for (const group of document.querySelectorAll('#exportDialog .segmented[data-key]')) {
     group.addEventListener('click', (e) => {
       const b = e.target.closest('button');

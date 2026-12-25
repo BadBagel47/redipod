@@ -13,7 +13,7 @@ Everything happens on your own computer. The recording is never uploaded.
 - **A few controls with real numbers.** Echo reduction, voice balance and how much of the original sound to keep, each showing what it measures.
 - **To check.** The app marks places it was unsure about: quiet speech that may have been weakened, loud passages, sudden bangs and laughter. Listen, adjust just that place, and tick it off. Fewer lists only clear cases; More also the borderline ones. Any selection can be adjusted the same way.
 - **Edit.** Trim the start and end, cut parts out, undo and redo everything. The end is set automatically where speech stops.
-- **Export.** MP3 or WAV with presets (mono MP3 at 96 kbps by default), loudness set to a podcast level, a fade-out and a chosen number of seconds of silence at the end.
+- **Export.** MP3 or WAV with presets (mono MP3 at 96 kbps by default), loudness set to a podcast level, a fade-out and a chosen number of seconds of silence at the end. Only the studio sound is exported: an early export waits until it is ready.
 - **Projects.** Work is saved in the browser as you go, so you can come back later. The studio sound is saved too (about 1.4 GB per hour of audio), so a project opens without preparing it again, and an interrupted run carries on where it stopped. It can be removed per project to free space. Download a backup file to keep a project safe or move it to another computer.
 
 ## Keyboard
