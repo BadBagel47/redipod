@@ -234,3 +234,5 @@ Provat på 18 s ur ep 6 (34–52 s i utdraget), genom appens mix med 10 % zs kva
 - Uteslutna: desert-ant-labs/clear (egen licens, betallicens vid större användning). Sidon (MIT) och liknande generativa modeller återskapar rösten som vibr och är inte provade.
 - Inte provad: NVIDIA RE-USE (OpenMDW-1.1, 9,6 miljoner parametrar, finns för WebGPU).
 - Tappat tal på samma 18 s: F 0,90 %, K 0,67 %, M 0 %, L 0,22 %. Väntar på lyssning; valet avgör vilken modell F-032 använder.
+- Användaren om F, K, M och L (2026-12-25): F och L är bäst.
+- **NVIDIA RE-USE** provad i LiteRT-versionen (16 kHz, OpenMDW-1.1, tillåter fritt bruk). Kräver inget NVIDIA-kort: det finns en version för WebGPU i webbläsaren, inte provad här. Tung: cirka 10 gånger längre tid än ljudet på 4 kärnor i molnmiljön; enligt källan 0,45 s per sekund ljud på grafikdelen i en Mac med M4 Max. Kan enligt NVIDIA dämpa den ena rösten när två pratar samtidigt. Version N = på zs, O = direkt på linjerat original, diskanten över 7 kHz från zs. Tappat tal 0,22 % i båda (F 0,90 %, L 0,22 %). Väntar på lyssning.

@@ -10,7 +10,7 @@ Prioriterat för: mindre eko i avsnitt som Episod 6.
 - **A** – stark modell, hög – Mindre eko när mickarna hör båda rösterna
   - B-029 – Känn igen sådana inspelningar och blanda mickarna rätt, så att nivåerna på rösterna stämmer
   - F-032 – Kör den nya ekomodellen på dem automatiskt; övriga inspelningar låter som idag
-  - Fråga: Vilken modell, F eller någon av K, M, L? Ingen rekommendation före lyssning.
+  - Fråga: Vilken modell, F, L eller NVIDIA (N, O)? Rekommendation: F, om ingen annan är tydligt bättre.
   - Fråga: Godta att modellens brus- och rumsljud i träningen bara anges som "offentliga källor"? Rekommendation: ja, vikterna släpps under MIT och taldatan är fri.
 
 Agentens förslag: F-030 (varning för mickplacering)
@@ -22,7 +22,7 @@ Agentens förslag: F-030 (varning för mickplacering)
 | D-001 | Hög | Pågår 2026-12-20, claude/sound-test | Välj metoder för eko, läckage och nivåer. Kontrollera licens för både kod och modellvikter (gratis, kommersiellt bruk, får spridas vidare). Bygg ett testflöde och prova det på fritt licensierat tal. |
 | D-002 | Hög | Pågår 2026-12-20, väntar på lyssning | Ljudtest på riktigt material enligt docs/plan.md. |
 | B-029 | Hög | Öppen, görs med F-032 | När mickarna hör båda rösterna nästan lika starkt (ep 6) blandas båda in 77 % av taltiden (5–23 % i ep 1–5), och röst 2 känns inte igen så nivåerna blir fel (mic 1 får cirka 7 dB mer). Åtgärd: känn igen sådana inspelningar automatiskt, linjera kanalerna per röst innan de läggs ihop och jämna nivån på den sammanlagda signalen. Användaren hörde ingen tydlig skillnad på ekot med linjering (D, E), så åtgärden löser inte ekot, men F-032 behöver den. Ep 1–5 ska låta oförändrat. |
-| F-032 | Hög | Öppen | Bygg in version F från D-031: inspelningar där mickarna hör båda rösterna (som ep 6) får kanalerna linjerade och en extra ekomodell (sala75, cirka 2 MB) i webbläsaren, automatiskt. Ep 1–5 ska ge samma ljud som idag, och deras sparade bearbetning ska fortsätta gälla. Appen visar att den har känt igen inspelningen. Recept: docs/plan.md. Fler modeller provade 2026-12-25 (versionerna K, M och L), väntar på lyssning innan modellen bestäms. |
+| F-032 | Hög | Öppen | Bygg in version F från D-031: inspelningar där mickarna hör båda rösterna (som ep 6) får kanalerna linjerade och en extra ekomodell (sala75, cirka 2 MB) i webbläsaren, automatiskt. Ep 1–5 ska ge samma ljud som idag, och deras sparade bearbetning ska fortsätta gälla. Appen visar att den har känt igen inspelningen. Recept: docs/plan.md. Användaren 2026-12-25: F och L bäst av F, K, M och L. NVIDIA RE-USE (N, O) väntar på lyssning innan modellen bestäms. |
 | F-030 | Medel | Agentens förslag | Varna när en inspelning öppnas om mickarna inte verkar sitta på varsin person, så att det kan rättas till nästa gång. |
 | D-003 | Hög | Klar 2026-12-21 | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
 
