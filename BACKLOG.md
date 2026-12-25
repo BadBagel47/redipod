@@ -5,7 +5,12 @@ Bakgrund och ljudkrav: [docs/plan.md](docs/plan.md)
 
 ## Proposed runs
 
-Inga grupper just nu. D-031 väntar på lyssning, B-029 bygger på D-031.
+Prioriterat för: mindre eko i avsnitt som Episod 6.
+
+- **A** – stark modell, hög – Mindre eko när mickarna hör båda rösterna
+  - B-029 – Känn igen sådana inspelningar och blanda mickarna rätt, så att nivåerna på rösterna stämmer
+  - F-032 – Kör den nya ekomodellen på dem automatiskt; övriga inspelningar låter som idag
+  - Fråga: Godta att modellens brus- och rumsljud i träningen bara anges som "offentliga källor"? Rekommendation: ja, vikterna släpps under MIT och taldatan är fri.
 
 Agentens förslag: F-030 (varning för mickplacering)
 
@@ -15,8 +20,8 @@ Agentens förslag: F-030 (varning för mickplacering)
 |---|---|---|---|
 | D-001 | Hög | Pågår 2026-12-20, claude/sound-test | Välj metoder för eko, läckage och nivåer. Kontrollera licens för både kod och modellvikter (gratis, kommersiellt bruk, får spridas vidare). Bygg ett testflöde och prova det på fritt licensierat tal. |
 | D-002 | Hög | Pågår 2026-12-20, väntar på lyssning | Ljudtest på riktigt material enligt docs/plan.md. |
-| B-029 | Låg | Öppen, bygger på D-031 | När mickarna hör båda rösterna nästan lika starkt (ep 6) blandas båda in 77 % av taltiden (5–23 % i ep 1–5), och röst 2 känns inte igen så nivåerna blir fel (mic 1 får cirka 7 dB mer). Åtgärd: känn igen sådana inspelningar automatiskt, linjera kanalerna per röst innan de läggs ihop och jämna nivån på den sammanlagda signalen. Användaren hörde ingen tydlig skillnad på ekot med linjering (D, E), så åtgärden löser inte ekot. Ep 1–5 ska låta oförändrat. |
-| D-031 | Hög | Väntar på lyssning | Prova en starkare ekoborttagning för inspelningar som ep 6, eftersom dagens metoder inte räcker (D-028). Användaren 2026-12-25: F och G är mycket bättre än tidigare, F behagligast, G stryper rösterna. Vibr förkastad (robotaktig och hackig, mest i den manliga rösten). Mellanstegen H och I, och J (I med klangen justerad mot ep 1–5), väntar på lyssning. Den valda versionen byggs in tillsammans med B-029, efter kontroll av modellens licens och ursprung (träningsdata inte redovisad). Recept: docs/plan.md. Användaren vill att appen sköter detta själv. |
+| B-029 | Hög | Öppen, görs med F-032 | När mickarna hör båda rösterna nästan lika starkt (ep 6) blandas båda in 77 % av taltiden (5–23 % i ep 1–5), och röst 2 känns inte igen så nivåerna blir fel (mic 1 får cirka 7 dB mer). Åtgärd: känn igen sådana inspelningar automatiskt, linjera kanalerna per röst innan de läggs ihop och jämna nivån på den sammanlagda signalen. Användaren hörde ingen tydlig skillnad på ekot med linjering (D, E), så åtgärden löser inte ekot, men F-032 behöver den. Ep 1–5 ska låta oförändrat. |
+| F-032 | Hög | Öppen | Bygg in version F från D-031: inspelningar där mickarna hör båda rösterna (som ep 6) får kanalerna linjerade och en extra ekomodell (sala75, cirka 2 MB) i webbläsaren, automatiskt. Ep 1–5 ska ge samma ljud som idag, och deras sparade bearbetning ska fortsätta gälla. Appen visar att den har känt igen inspelningen. Recept: docs/plan.md. |
 | F-030 | Medel | Agentens förslag | Varna när en inspelning öppnas om mickarna inte verkar sitta på varsin person, så att det kan rättas till nästa gång. |
 | D-003 | Hög | Klar 2026-12-21 | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
 
@@ -31,6 +36,7 @@ Agentens förslag: F-030 (varning för mickplacering)
 
 ## Done
 
+- 2026-12-25: D-031 klar (utredning). Version F vald: ny liten ekomodell på linjerade kanaler. Användaren: F och G mycket bättre än allt tidigare i ep 6, G stryper rösterna, F, I och J låter nästan lika. Vibr förkastad (robotaktig, hackig). Byggs in i F-032.
 - 2026-12-25: B-027 klar. Exporten ger bara studioljudet. Trycker man Export innan bearbetningen är klar väntar exporten i exportrutan med förlopp och tid kvar, och kan avbrytas med Cancel, krysset eller Esc. Har bearbetningen stannat startas den om; misslyckas den exporteras inget och det sägs i rutan. Testat i tests/smoke.py.
 - 2026-12-25: D-028 klar (utredning). Ep 6 låter ekigare än ep 1 för att inspelningen har mer rumseko: båda mickarna hör båda rösterna nästan lika starkt. Reglagen var lika och båda avsnitten exporterade med studioljud. Användaren lyssnade på två omgångar: rösterna låter inte robotlika, A, D och E är väldigt lika, bättre än utan ekoreducering men betydligt sämre än ep 1. Hur ep 6 spelades in går troligen inte att få reda på. Mätning: docs/plan.md. Fortsätter i D-031 och B-029.
 - 2026-12-22: B-026 rättad, väntar på användarens siffror. Quiet-regeln räknade antal förlorade talramar i stället för andel och slog till på en enda förlorad ram på 32 ms; nu krävs att minst halva talet försvinner (More) eller 80 % i minst 1 s (Fewer). Svagt tal: 14/18 dB under det vanliga i 1/1,5 s. Laugh 2/3 s, Loud 13/16 dB, Bang 30/36 dB (More/Fewer). Sorterna i To check visar antal. Med Fewer gav Episod 1 79 och med More 140 före rättningen.
