@@ -204,9 +204,11 @@ Provat på 16–50 s ur ep 6, utanför repot. Inget är tillagt i appen.
 | Inworld Voice Isolator v1, 256 MB | Apache-2.0; delvis inköpt träningsdata | Tar bort mindre eko än dagens kedja, cirka 8 gånger långsammare än realtid här |
 | MossFormer2_SE_48K, 227 MB, ONNX | Apache-2.0 | Nästan ingen effekt på ekot |
 | WPE med 30–40 steg och ändrad viktning | egen kod | Ingen tydlig förbättring mot 12 steg |
-| vibr (generativ), 578 MB plus WavLM-large | Apache-2.0; WavLM troligen CC BY-SA 3.0, inte kontrollerat | Inte körd, agentens miljö stoppade den. Troligen för tung för webbläsaren |
+| vibr (generativ), 144 miljoner parametrar plus WavLM-large med 315 miljoner | Apache-2.0 enligt källan; WavLM CC BY-SA 3.0 enligt modellkortets länk | Se nedan |
 
 - Version F: linjerade kanaler (zs), sala75 och 10 % av zs kvar. Mäter ungefär som idag.
 - Version G: F plus extra dämpning av sen efterklang i cirka 150–2500 Hz (t60 0,8 s, beta 1,8, golv −12 dB). Djupare dalar mellan stavelserna, men tappar mer tal.
 - Tal som taldetekteringen tappar på samma 50 s: idag 0,16 %, F 0,79 %, G 1,42 %.
 - Mätvärdena för efterklang varierar mycket mellan korta utdrag, så lyssning avgör.
+- vibr kördes 2026-12-25 på 16 s efter användarens godkännande. Basen kommer tillbaka (60–150 Hz från −22 till −15 dB, ep 1 cirka −10), dalarna mellan stavelserna blir något djupare än i dag, och talförlusten är 0,25–0,5 % mot 0,5 % i dag. Efterklangen efter ord mäter inte bättre. Rösten återskapas (6 dB avvikelse i starkt tal mot 2,7 i dag), så klangen kan ändras.
+- Hastighet cirka 1,2 minuter per minut ljud i molnmiljön (4 kärnor, utan webbläsare). Modellerna blir cirka 0,9 GB i halv precision och är inte provade i webbläsare. Klipp: A, vibr på linjerat original, vibr efter WPE, ep 1.
