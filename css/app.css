@@ -22,6 +22,7 @@
   --shadow: 0 24px 60px rgba(20, 20, 30, .18);
   --adj: #1f8a46;
   --gap: #0b7285;
+  --move: #6741d9;
   --flag-quiet: #7a5cd6;
   --flag-loud: #d9572c;
   --flag-laugh: #11888a;
@@ -53,6 +54,7 @@
     --shadow: 0 24px 80px rgba(0, 0, 0, .55);
     --adj: #7bd88f;
     --gap: #66d9e8;
+    --move: #b197fc;
     --flag-quiet: #c9b6ff;
     --flag-loud: #ff8a65;
     --flag-laugh: #63d2d4;
@@ -325,6 +327,11 @@ input[type="range"]:disabled { cursor: default; opacity: .5; }
 }
 .pin.done { opacity: .45; }
 .chip-adj { background: var(--card); border-color: var(--adj); color: var(--text); }
+.chip-move { background: var(--card); border-color: var(--move); color: var(--text); }
+.chip-move button { background: transparent; color: var(--move); }
+.move-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; padding: 8px 12px; border: 1px solid var(--move); border-radius: 10px; }
+.move-bar[hidden] { display: none; }
+.wave-wrap.placing { cursor: crosshair; }
 .chip-gap { background: var(--card); border-color: var(--gap); color: var(--text); }
 .chip-gap .x, .chip-adj .x { min-width: 30px; padding: 0; background: transparent; color: var(--muted); font-size: 1rem; }
 .chip-sel button.alt { background: var(--sunken); color: var(--text); }

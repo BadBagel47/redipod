@@ -10,8 +10,9 @@ export class Edits {
   constructor(duration) {
     this.duration = duration;
     // cuts: [from, to, tag] (tag 'pause' = made by Shorten pauses). gaps: silence put in at time t.
+    // moves: section [a, b] played right before what is at recording time `to`, in the order they were made.
     // tail: seconds of silence at the end in all, or null to follow the export preset.
-    this.state = { start: 0, end: duration, cuts: [], sound: { ...DEFAULTS }, adj: [], gaps: [], tail: null };
+    this.state = { start: 0, end: duration, cuts: [], sound: { ...DEFAULTS }, adj: [], gaps: [], tail: null, moves: [] };
     this.defaultTail = 2;
     this.soundEnd = (before) => before;   // where the last sound before a time ends, set by the app
     this.liveBefore = null;
@@ -44,6 +45,7 @@ export class Edits {
     s.sound.method = s.sound.method === 'previous' ? 'previous' : 'new';
     s.tail = s.tail == null ? null : Math.round(Math.max(0, Math.min(30, s.tail)) * 10) / 10;
     s.gaps = (s.gaps || []).map((g) => ({ ...g, t: Math.max(0, Math.min(d, g.t)), len: Math.round(Math.max(0.1, Math.min(60, g.len)) * 10) / 10 })).sort((x, y) => x.t - y.t);
+    s.moves = (s.moves || []).filter((m) => m.b - m.a >= 0.05 && (m.to <= m.a || m.to >= m.b));
     s.adj = s.adj
       .map((r) => ({ ...r, a: Math.max(0, r.a), b: Math.min(d, r.b) }))
       .filter((r) => r.b - r.a >= (r.mute ? 0.02 : 0.2))
@@ -115,6 +117,20 @@ export class Edits {
     return id;
   }
   removeGap(id) { return this.commit((s) => { s.gaps = s.gaps.filter((g) => g.id !== id); }); }
+  /** Plays [a, b] right before what is at time `to`. Returns its id, or null when it is already there. */
+  addMove(a, b, to) {
+    const { start, end, cuts } = this.state, c = cuts.find(([p, q]) => to > p && to < q), id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    to = Math.max(start, Math.min(end, c ? c[0] : to));
+    if (to > a && to < b) return null;
+    const before = JSON.stringify(this.order());
+    const next = new Edits(this.duration);
+    next.state = { ...this.state, moves: [...this.state.moves, { id, a, b, to }] };
+    if (JSON.stringify(next.order()) === before) return null;
+    this.commit((s) => { s.moves.push({ id, a, b, to }); });
+    return id;
+  }
+  /** Puts one section back; everything done since stays. */
+  removeMove(id) { return this.commit((s) => { s.moves = s.moves.filter((m) => m.id !== id); }); }
   addMute(a, b) { return this.addAdj({ a, b, mute: true }); }
   /** Replaces the cuts made by an earlier Shorten pauses. */
   setPauseCuts(list) { return this.commit((s) => { s.cuts = s.cuts.filter((c) => c[2] !== 'pause').concat(list.map(([a, b]) => [a, b, 'pause'])); }); }
@@ -122,18 +138,38 @@ export class Edits {
   removeAdj(id) { return this.commit((s) => { s.adj = s.adj.filter((r) => r.id !== id); }); }
   resetSound() { return this.commit((s) => { s.sound = { ...DEFAULTS }; }); }
 
-  /** The parts of the recording that are kept, in order, without the ending worked out by tailInfo(). */
-  parts() {
-    const { start, end, cuts } = this.state;
-    const out = [];
-    let t = start;
-    for (const [a, b] of cuts) {
-      if (b <= t) continue;
-      if (a >= end) break;
-      if (a > t) out.push([t, Math.min(a, end)]);
-      t = Math.max(t, b);
+  /** The whole recording as [from, to] in the order it is played: moved sections (F-037) are taken out and put in again. */
+  order() {
+    let r = [[0, this.duration]];
+    for (const m of this.state.moves) {
+      const sec = [], rest = [];
+      for (const [s, e] of r) {
+        if (s < m.a) rest.push([s, Math.min(e, m.a)]);
+        if (e > m.a && s < m.b) sec.push([Math.max(s, m.a), Math.min(e, m.b)]);
+        if (e > m.b) rest.push([Math.max(s, m.b), e]);
+      }
+      let k = rest.findIndex(([s, e]) => m.to >= s && m.to < e);
+      if (k >= 0) { const [s, e] = rest[k]; if (m.to > s) { rest.splice(k, 1, [s, m.to], [m.to, e]); k++; } } else k = rest.findIndex(([, e]) => e === m.to) + 1 || -1;
+      if (k < 0 || !sec.length) continue;   // the target is inside the section itself
+      rest.splice(k, 0, ...sec);
+      r = rest.reduce((o, x) => { const l = o[o.length - 1]; if (l && l[1] === x[0]) l[1] = x[1]; else o.push([...x]); return o; }, []);
     }
-    if (t < end) out.push([t, end]);
+    return r;
+  }
+  /** The parts of the recording that are kept, in the order they are played, without the ending worked out by tailInfo(). */
+  parts() {
+    const { start, end, cuts } = this.state, out = [];
+    for (const [s, e] of this.order()) {
+      let t = Math.max(start, s);
+      const stop = Math.min(end, e);
+      for (const [a, b] of cuts) {
+        if (b <= t) continue;
+        if (a >= stop) break;
+        if (a > t) out.push([t, a]);
+        t = Math.max(t, b);
+      }
+      if (t < stop) out.push([t, stop]);
+    }
     return out;
   }
   /**
@@ -154,21 +190,52 @@ export class Edits {
   timeline() {
     const p = this.parts(), out = [], tail = this.tailInfo();
     if (!p.length) return out;
-    const gaps = this.activeGaps();
-    let i = 0;
+    // Each silence belongs to the part that is playing at its time, or follows the last part before it
+    const here = p.map(() => ({ at: [], after: [] })), first = [];
+    for (const g of this.activeGaps()) {
+      let n = p.findIndex(([a, b]) => g.t >= a && g.t < b);
+      if (n >= 0) { here[n].at.push(g); continue; }
+      p.forEach(([, b], k) => { if (b <= g.t && (n < 0 || b > p[n][1])) n = k; });
+      if (n >= 0) here[n].after.push(g); else first.push(g);
+    }
+    const put = (g) => out.push({ gap: g.len, t: g.t, id: g.id });
+    first.forEach(put);
     p.forEach(([a, b0], n) => {
-      const last = n === p.length - 1, b = last ? Math.max(a + 0.01, tail.end) : b0;
+      const b = n === p.length - 1 ? Math.max(a + 0.01, tail.end) : b0;
       let t = a;
-      for (; i < gaps.length && (gaps[i].t < b || (last && gaps[i].t <= b0)); i++) {
-        const g = gaps[i], at = Math.min(b, Math.max(t, g.t));
-        if (at > t) out.push({ a: t, b: at });
-        out.push({ gap: g.len, t: g.t, id: g.id });
-        t = at;
-      }
+      for (const g of here[n].at) { const at = Math.min(b, Math.max(t, g.t)); if (at > t) out.push({ a: t, b: at }); put(g); t = at; }
       if (b > t) out.push({ a: t, b });
+      here[n].after.forEach(put);
     });
     if (tail.add > 0.005) out.push({ gap: tail.add, t: tail.at, id: 'tail' });
     return out;
+  }
+  /**
+   * Where recording time t (off = seconds into a silence there) is in timeline(): { i, s, pos }, where s is the
+   * time to play from and pos the time in the finished episode. In a removed part it is what comes after it.
+   */
+  locate(t, off = 0) {
+    const line = this.timeline(), { start, end } = this.state;
+    let pos = 0, i = -1, s = t, next = null;
+    const starts = line.map((x) => { const v = pos; pos += x.gap ?? x.b - x.a; return v; });
+    i = line.findIndex((x) => x.gap != null && x.t === t && (x.id !== 'tail' || off > 0));
+    if (i >= 0) return { i, s, pos: starts[i] + Math.min(off, line[i].gap), line };
+    i = line.findIndex((x) => x.gap == null && t >= x.a && t < x.b);
+    if (i >= 0) return { i, s, pos: starts[i] + t - line[i].a, line };
+    if (t < start) return { i: 0, s: line[0]?.a ?? line[0]?.t ?? 0, pos: 0, line };
+    if (t < end) line.forEach((x, k) => { if (x.gap == null && x.a >= t && (next == null || x.a < line[next].a)) next = k; });
+    if (next == null) { const tail = line.findIndex((x) => x.id === 'tail'); return tail >= 0 ? { i: tail, s: line[tail].t, pos: starts[tail], line } : { i: line.length, s: t, pos, line }; }
+    return { i: next, s: line[next].a, pos: starts[next], line };
+  }
+  /** The opposite: what is heard at `pos` seconds into the finished episode, { t, off }. */
+  whereIs(pos) {
+    let x = null;
+    for (x of this.timeline()) {
+      const len = x.gap ?? x.b - x.a;
+      if (pos < len) return x.gap != null ? { t: x.t, off: Math.max(0, pos) } : { t: x.a + Math.max(0, pos), off: 0 };
+      pos -= len;
+    }
+    return x ? (x.gap != null ? { t: x.t, off: x.gap } : { t: x.b, off: 0 }) : { t: 0, off: 0 };
   }
   /** Silences put in between the start and the end point. */
   activeGaps() { return this.state.gaps.filter((g) => g.t >= this.state.start && g.t <= this.state.end); }

@@ -299,6 +299,7 @@ function startEditor(file, snd, an, project) {
   app.edits = new Edits(snd.duration);
   app.edits.defaultTail = presets.findPreset(app.presetId).silence;
   app.edits.soundEnd = soundEnd(an.d, null);
+  endMove();
   app.startTry = null; app.playheadOff = 0; app.coughs = null;
   // F-030: judged from the loud parts right away, so it is said before the long processing
   app.bothHear = an.stereo && !an.sameChannels && earlyShare(an.d) > SHARED_LINE;
@@ -338,6 +339,9 @@ function startEditor(file, snd, an, project) {
       onRemoveAdj: (id) => { const m = app.edits.state.adj.find((r) => r.id === id)?.mute; app.edits.removeAdj(id); toast(m ? 'Sound is back' : 'Adjustment removed', { label: 'Undo', run: undo }); },
       onMute: muteSelection,
       onRemoveGap: removeGap,
+      onMove: startMove,
+      onPlace: placeMove,
+      onPutBack: putBack,
       onGapLength: (id, len) => app.edits.live((s) => {
         if (id === 'tail') { const t = app.edits.tailInfo(); s.tail = Math.max(1, len + t.total - t.add); } else { const g = s.gaps.find((x) => x.id === id); if (g) g.len = len; }
       }),
@@ -582,6 +586,30 @@ function muteSelection() {
   toast(app.snd.ready ? 'Made silent, same length' : 'Made silent. You hear it when the studio sound is ready.', { label: 'Undo', run: undo });
 }
 
+/** F-037: the marked part is picked up, and the next click on the waveform says where it goes. */
+function startMove() {
+  const sel = app.view.selection;
+  if (!sel) return;
+  app.view.setSelection(null);
+  app.view.setPlacing({ a: sel[0], b: sel[1] });
+  $('moveText').textContent = `Click where the marked ${nb(fmtTime(sel[1] - sel[0], true))} should go.`;
+  $('moveBar').hidden = false;
+}
+function endMove() { app.view?.setPlacing(null); $('moveBar').hidden = true; }
+function placeMove(to) {
+  const p = app.view.placing;
+  endMove();
+  if (!p) return;
+  const id = app.edits.addMove(p.a, p.b, to);
+  if (!id) { toast('The part is already there'); return; }
+  app.view.centerOn((p.a + p.b) / 2);
+  toast('Part moved', { label: 'Undo', run: undo });
+}
+function putBack(id) {
+  app.edits.removeMove(id);
+  toast('Part put back', { label: 'Undo', run: undo });
+}
+
 function setTail(v) {
   draft.silence = v;
   app.edits.setTail(v);
@@ -595,9 +623,9 @@ try { const v = JSON.parse(localStorage.getItem(PAUSES_KEY)); if (v?.over > 0 &&
 
 /** What Shorten pauses would take out: the middle of every long pause between the start and the end. */
 function pauseCuts() {
-  const s = app.edits.state, own = s.cuts.filter((c) => c[2] !== 'pause'), stop = app.edits.tailInfo().from, out = [];
+  const s = app.edits.state, own = s.cuts.filter((c) => c[2] !== 'pause'), tail = app.edits.tailInfo(), out = [];
   for (const [a, b] of findPauses(app.an.d, app.snd.grids?.vadIn, pauseSet.over, app.duration)) {
-    if (a < s.start || b > stop || b - a <= pauseSet.to + 0.05) continue;
+    if (a < s.start || b > s.end || (a <= tail.at && b > tail.from) || b - a <= pauseSet.to + 0.05) continue;
     if (own.some(([p, q]) => p < b && q > a) || s.gaps.some((g) => g.t >= a && g.t <= b)) continue;
     out.push([a + pauseSet.to / 2, b - pauseSet.to / 2]);
   }
@@ -1005,6 +1033,7 @@ function renderEditsList() {
     row('var(--cut)', `Cut ${fmtTime(c.a, true)}`, nb(`${secs(c.b - c.a)} removed`), 'Restore', `Restore cut at ${fmtTime(c.a)}`, () => restoreCut(c.i), c.a);
   }
   for (const g of app.edits.activeGaps()) row('var(--gap)', `Silence ${fmtTime(g.t, true)}`, nb(`${secs(g.len)} added`), 'Remove', `Remove the silence at ${fmtTime(g.t)}`, () => removeGap(g.id), g.t);
+  for (const m of app.edits.state.moves) row('var(--move)', `Moved ${fmtTime(m.a, true)}`, nb(`${secs(m.b - m.a)}, to before ${fmtTime(m.to, true)}`), 'Put back', `Put back the part from ${fmtTime(m.a)}`, () => putBack(m.id), m.a);
   for (const r of app.edits.state.adj) if (r.mute) row('var(--gap)', `Silenced ${fmtTime(r.a, true)}`, nb(`${secs(r.b - r.a)}, same length`), 'Restore', `Restore the sound at ${fmtTime(r.a)}`, () => { app.edits.removeAdj(r.id); toast('Sound is back', { label: 'Undo', run: undo }); }, r.a);
   if (end < d - 0.001) row('var(--accent)', `End ${fmtTime(end, true)}`, nb(`Last ${secs(d - end)} removed`), 'Reset', 'Reset the end', () => app.edits.setEnd(d), end);
   if (!list.children.length) {
@@ -1066,17 +1095,7 @@ function undo() { if (app.edits.undo()) app.view.setSelection(null); }
 function redo() { if (app.edits.redo()) app.view.setSelection(null); }
 
 // ------------------------------------------------------------------ playback
-function keptPosition(t, off = 0) {
-  // Playback time in the finished episode for a recording position (off = seconds into a silence there).
-  let acc = 0;
-  for (const x of app.edits.timeline()) {
-    if (x.gap != null) { if (t <= x.t) return acc + Math.min(off, x.gap); acc += x.gap; continue; }
-    if (t < x.a) return acc;
-    if (t <= x.b) { if (t < x.b || !off) return acc + (t - x.a); }
-    acc += x.b - x.a;
-  }
-  return acc;
-}
+const keptPosition = (t, off = 0) => app.edits.locate(t, off).pos;
 function currentTime() { return app.player.position() ?? app.playhead; }
 function seek(t, off = 0) {
   setPlayhead(Math.max(0, Math.min(app.duration, t)), off);
@@ -1089,17 +1108,17 @@ function setPlayhead(t, off = 0) {
   $('clockNow').textContent = fmtTime(keptPosition(t, off));
 }
 function playFrom(t, off = 0) {
-  const line = app.edits.timeline(), tail = app.edits.tailInfo(), segs = app.edits.segments();
-  if (!segs.length) return;
-  const first = line[0].t ?? line[0].a, len = line.find((x) => x.id === 'tail')?.gap ?? 0;
-  // At the very end, or before the start: play from the start
-  if ((t >= tail.end - 0.05 && !(off > 0 && off < len - 0.05) && !line.some((x) => x.gap != null && x.id !== 'tail' && x.t >= t)) || t < first) { t = first; off = 0; }
-  app.player.play(t, line, () => {
+  const tail = app.edits.tailInfo(), total = app.edits.keptDuration();
+  let at = app.edits.locate(t, off);
+  if (!at.line.length) return;
+  // At the very end: play from the start
+  if (at.pos >= total - 0.05 || at.i >= at.line.length || (at.line[at.i].id === 'tail' && !(off > 0)) || (at.line[at.i].b === tail.end && t >= tail.end - 0.05)) { const x = at.line[0]; at = { ...at, i: 0, s: x.a ?? x.t, pos: 0 }; off = 0; }
+  app.player.play(at.s, at.line, () => {
     $('playBtn').classList.remove('playing');
     $('playBtn').setAttribute('aria-label', 'Play');
-    setPlayhead(tail.at, len);
+    setPlayhead(tail.at, tail.add);
     app.view.draw();
-  }, { off, tail });
+  }, { first: at.i, off: at.line[at.i].gap != null ? off : 0, tail });
   $('playBtn').classList.add('playing');
   $('playBtn').setAttribute('aria-label', 'Pause');
   tick();
@@ -1351,13 +1370,14 @@ async function doExport() {
 const kbd = (spec) => `<kbd>${keys.label(spec).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</kbd>`;
 const firstKey = (id) => keys.keysFor(id)[0];
 
-/** Move the playhead and keep it in view. */
-function jump(t) {
-  const { start, end } = app.edits.state;
-  t = Math.max(start, Math.min(end, t));
-  if (t >= end - 0.05 && app.player.playing) stopPlayback();
-  seek(t);
-  app.view.follow(t);
+/** Move the playhead by seconds of the finished episode and keep it in view. */
+function jumpBy(sec) {
+  const total = app.edits.keptDuration(), p = app.player.place() ?? { t: app.playhead, off: app.playheadOff };
+  const pos = Math.max(0, Math.min(total, keptPosition(p.t, p.off) + sec));
+  if (pos >= total - 0.05 && app.player.playing) stopPlayback();
+  const at = sec === Infinity ? { t: app.edits.tailInfo().at, off: 0 } : app.edits.whereIs(pos);
+  seek(at.t, at.off);
+  app.view.follow(at.t, at.off);
 }
 
 /** The checklist item the listener is at: the one last stepped to, if the playhead is still near it. */
@@ -1412,12 +1432,12 @@ function runAction(id) {
   const ready = app.snd?.ready;
   switch (id) {
     case 'play': togglePlay(); break;
-    case 'toStart': jump(app.edits.state.start); break;
-    case 'toEnd': jump(app.edits.state.end); break;
-    case 'back': jump(currentTime() - 5); break;
-    case 'fwd': jump(currentTime() + 5); break;
-    case 'backLong': jump(currentTime() - 30); break;
-    case 'fwdLong': jump(currentTime() + 30); break;
+    case 'toStart': jumpBy(-Infinity); break;
+    case 'toEnd': jumpBy(Infinity); break;
+    case 'back': jumpBy(-5); break;
+    case 'fwd': jumpBy(5); break;
+    case 'backLong': jumpBy(-30); break;
+    case 'fwdLong': jumpBy(30); break;
     case 'compare': if (!ready) return false; setMode(effectiveMode() === 'processed' ? 'original' : 'processed'); break;
     case 'prevCheck': stepCheck(-1); break;
     case 'nextCheck': stepCheck(1); break;
@@ -1425,7 +1445,7 @@ function runAction(id) {
     case 'selIn': markSelection('in'); break;
     case 'selOut': markSelection('out'); break;
     case 'cut': if (!app.view.selection) return false; cutSelection(); break;
-    case 'deselect': app.markIn = null; if (!app.view.selection) return false; app.view.setSelection(null); break;
+    case 'deselect': app.markIn = null; if (app.view.placing) { endMove(); break; } if (!app.view.selection) return false; app.view.setSelection(null); break;
     case 'setStart': app.edits.setStart(currentTime()); break;
     case 'setEnd': app.edits.setEnd(currentTime()); break;
     case 'findStart': findStart(); break;
@@ -1635,6 +1655,8 @@ function bind() {
   $('findEndBtn').addEventListener('click', findEnd);
   $('addGapBtn').addEventListener('click', insertSilence);
   $('pausesBtn').addEventListener('click', openPauses);
+  $('moveHere').addEventListener('click', () => placeMove(currentTime()));
+  $('moveCancel').addEventListener('click', endMove);
   bindPauses();
 
   bindSliders();

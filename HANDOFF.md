@@ -11,6 +11,7 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 
 ## Nuläge
 
+- 2026-12-26: Sektioner kan flyttas (F-037). Ordningen räknas fram av `Edits.order()` ur `state.moves`; tidslinjen ritas i den ordningen (`WaveView.spans()`).
 - 2026-12-26: Mindre eko i ekiga inspelningar (B-042), steg 2 uppdelat på processor och grafikdel (F-033, `echo-cpu.js` och `echo-worker.js`), hostningar i To check (F-040), spardialog före export (F-041).
 - 2026-12-26: Nya redigeringsverktyg: Find start, Find end, tystnad i tidslinjen (även slutet), Shorten pauses, tysta en markering, varning för mickplacering. Redigeringslistan bygger på `Edits.timeline()`, en lista av bitar i ordning, som förberedelse för att flytta sektioner (F-037). Snabba tester: tests/edits.mjs och tests/editing.py.
 - 2026-12-26: Ny ekoborttagning (NVIDIA RE-USE, WebGPU) som steg 2 för alla avsnitt, med skydd, och rätt mickblandning när mickarna hör båda rösterna (F-032, B-029). Testas i smoke.py med en ersättare för grafikdelen; med `?gpu=any` körs den riktiga modellen i mjukvara (cirka 5 min per 2 s ljud).
@@ -27,7 +28,7 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 
 ## Nästa steg
 
-1. F-032: hela Episod 6 gick igenom på användarens Mac på cirka 15 min (2026-12-26). Väntar på omdöme om ljudet, särskilt skratt och ställen där båda pratar samtidigt. Sedan beslut om valet Previous ska tas bort.
+1. Användaren provar på sin Mac: Episod 6 med mindre eko (B-042, ingen ny körning av steg 2 behövs), tiden för steg 2 i ett nytt avsnitt (F-033, var cirka 15 min för 34 min), hostningar (slutet av Episod 5 utlovat som test) och redigeringsverktygen. Sedan beslut om valet Previous ska tas bort.
 3. F-025/B-026: användaren rapporterar antal per sort med Fewer och More för Episod 1; justera gränserna efter det.
 4. Användaren provar appen på sin Mac: tid för bearbetning, minne, sparad bearbetning.
 

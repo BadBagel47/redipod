@@ -18,6 +18,20 @@ assert.equal(line(e), '0-20 [2@20] 30-50 [1@50] 50-90.95 [1.05@100]');
 e.removeCut(0); assert.equal(line(e), '0-20 [2@20] 20-50 [1@50] 50-90.95 [1.05@100]');
 e.removeGap(g); e.setStart(55); assert.equal(line(e), '55-90.95 [1.05@100]');
 e.undo(); assert.equal(line(e), '0-50 [1@50] 50-90.95 [1.05@100]');
+// Moved sections (F-037): order, restoring one of several, cuts and silences follow the recording
+e = make(); const m1 = e.addMove(40, 50, 10), m2 = e.addMove(70, 80, 20);
+assert.equal(line(e), '0-10 40-50 10-20 70-80 20-40 50-70 80-90.95 [1.05@100]');
+assert.equal(+e.keptDuration().toFixed(3), 92);
+e.addCut(44, 45); e.addGap(47, 1); e.addGap(10, 2);
+assert.equal(line(e), '0-10 40-44 45-47 [1@47] 47-50 [2@10] 10-20 70-80 20-40 50-70 80-90.95 [1.05@100]');
+e.removeMove(m1); assert.equal(line(e), '0-10 [2@10] 10-20 70-80 20-44 45-47 [1@47] 47-70 80-90.95 [1.05@100]', 'only that move is undone');
+e.undo(); assert.equal(e.state.moves.length, 2);
+for (const pos of [0, 5, 9.99, 12, 15.5, 17.5, 20, 33, 60, 93.5]) { const w = e.whereIs(pos); assert.ok(Math.abs(e.locate(w.t, w.off).pos - pos) < 1e-6, `position ${pos}: ${JSON.stringify(w)}`); }
+e = make(); assert.equal(e.addMove(40, 50, 45), null); assert.equal(e.addMove(40, 50, 50), null); assert.equal(e.addMove(40, 50, 40), null); assert.equal(e.undoStack.length, 0);
+e.addMove(0, 10, 100); assert.equal(line(e), '10-100 0-10 [2@10]', 'the ending follows the last part');
+e = make(); e.addMove(85, 100, 0); assert.equal(line(e).split(' ')[0], '85-100');
+e = make(); e.setStart(5); e.setEnd(60); e.addMove(20, 30, 5); assert.equal(line(e), '20-30 5-20 30-60 [2@60]');
+e = make(); e.addMove(40, 50, 10); e.addMove(42, 44, 60); assert.equal(line(e).slice(0, 38), '0-10 40-42 44-50 10-40 50-60 42-44 60-'); // a piece of a moved part
 // Shortened pauses: replaced by the next run, one can be restored, other cuts are left alone
 e = make(); e.addCut(5, 6); e.setPauseCuts([[60, 61], [70, 71]]); e.setPauseCuts([[60, 61], [75, 76]]);
 assert.deepEqual(e.activeCuts().map((c) => [c.a, c.pause]), [[5, false], [60, true], [75, true]]);
@@ -25,7 +39,7 @@ e.removeCut(1); assert.deepEqual(e.activeCuts().map((c) => c.a), [5, 75]);
 e.undo(); assert.equal(e.activeCuts().length, 3);
 // Projects saved before these features
 const old = e.normalize({ start: 1, end: 50, cuts: [[2, 3]], sound: { echo: 100, balance: 0, keep: 0 }, adj: [] });
-assert.deepEqual([old.gaps, old.tail, old.sound.method], [[], null, 'new']);
+assert.deepEqual([old.gaps, old.tail, old.sound.method, old.moves], [[], null, 'new', []]);
 
 // Chat 0–8 s, silence, episode from 12 s with a 2 s pause at 30 s, sound ends at 95 s of 100
 const talk = (t) => (t < 8 || (t >= 12 && t < 30) || (t >= 32 && t < 95));

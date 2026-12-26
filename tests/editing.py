@@ -97,10 +97,40 @@ def main():
         # Shorten pauses, restore them
         page.click('#pausesBtn'); page.wait_for_timeout(300); page.screenshot(path=os.path.join(tmp, 'pauses.png'))
         assert '1 pause' in page.inner_text('#pauseFound').replace('\xa0', ' '), page.inner_text('#pauseFound')
-        page.click('#pauseDo')
+        page.click('#pauseDo'); page.wait_for_function("redipod.edits.state.cuts.some((c) => c[2] === 'pause')", timeout=5000)
         assert abs(before - kept() - 1.7) < 0.25, (before, kept())
         page.click('#editsList li:has-text("shortened") .btn-small'); assert abs(kept() - before) < 0.001
         page.keyboard.press('Control+z')
+        # F-037: move a part with the mouse, change other things, put it back alone
+        page.evaluate("document.activeElement.blur()"); page.keyboard.press('0'); page.evaluate('window.scrollTo(0, 0)'); page.wait_for_timeout(200)
+        def at(t, dx=0):   # where recording time t is on the screen now, near the bottom of the waveform
+            r = page.locator('#waveWrap').bounding_box()
+            return r['x'] + page.evaluate(f'redipod.view.timeToX({t})') + dx, r['y'] + r['height'] - 25
+        page.mouse.move(*at(30)); page.mouse.down(); page.mouse.move(*at(33), steps=6); page.mouse.up()
+        sel = page.evaluate('redipod.view.selection'); assert abs(sel[0] - 30) < 0.2 and abs(sel[1] - 33) < 0.2, sel
+        moved_from = kept(); page.click('.chip-sel button:has-text("Move")')
+        assert page.is_visible('#moveBar'); page.keyboard.press('Escape'); assert not page.is_visible('#moveBar') and not st()['moves']
+        page.mouse.move(*at(30)); page.mouse.down(); page.mouse.move(*at(33), steps=6); page.mouse.up()
+        page.click('.chip-sel button:has-text("Move")'); page.mouse.move(*at(10, 5)); page.mouse.move(*at(10)); page.wait_for_timeout(100)
+        page.screenshot(path=os.path.join(tmp, 'placing.png')); page.mouse.click(*at(10))
+        mv = st()['moves']; assert len(mv) == 1 and abs(mv[0]['to'] - 10) < 0.2 and abs(kept() - moved_from) < 0.001, mv
+        parts = [x for x in line() if x.get('gap') is None]; assert abs(parts[1]['a'] - 30) < 0.2 and abs(parts[1]['b'] - 33) < 0.2, parts
+        page.wait_for_timeout(400); page.screenshot(path=os.path.join(tmp, 'moved.png'))
+        # A drag across the border of the moved part stays inside it
+        page.mouse.move(*at(31)); page.mouse.down(); page.mouse.move(*at(31, 300), steps=6); page.mouse.up()
+        sel = page.evaluate('redipod.view.selection'); assert abs(sel[1] - mv[0]['b']) < 0.01, sel
+        page.keyboard.press('Escape')
+        # Playback passes both joins, and the arrows step in the finished episode
+        page.evaluate('redipod.player.stop()'); page.mouse.click(*at(9.2)); seen = []
+        page.keyboard.press(' ')
+        for _ in range(28): seen.append(page.evaluate('redipod.player.position()')); page.wait_for_timeout(200)
+        page.keyboard.press(' '); seen = [x for x in seen if x is not None]
+        assert any(9 < x < 10.2 for x in seen) and any(30 < x < 33 for x in seen) and any(10.2 < x < 12 for x in seen[15:]), seen
+        page.mouse.click(*at(9)); page.keyboard.press('ArrowRight'); now = page.evaluate('redipod.playhead'); assert abs(now - (mv[0]['to'] + 1)) < 0.3, now
+        # A later edit survives when the move is put back from the list
+        page.evaluate('redipod.edits.addCut(14, 15)'); page.click('#editsList button:has-text("Put back")')
+        assert not st()['moves'] and [14, 15] in st()['cuts'] and abs(kept() - moved_from + 1) < 0.001, (st()['moves'], st()['cuts'], kept(), moved_from)
+        page.keyboard.press('Control+z'); assert len(st()['moves']) == 1
         # The file is what the timeline says, with real silence where it was put
         want = kept(); page.click('#exportBtn'); page.click('#exportDialog [data-key=format] [data-val=wav]')
         with page.expect_download(timeout=120000) as dl: page.click('#doExportBtn')
@@ -122,7 +152,7 @@ def main():
         # Saved with the project
         page.wait_for_function("document.querySelector('#saveState').textContent.includes('Saved')", timeout=5000)
         page.reload(); page.click('#projectList li .btn-small'); page.wait_for_selector('#editorView:not([hidden])', timeout=60000)
-        assert abs(kept() - want) < 0.02 and len(st()['gaps']) == 1
+        assert abs(kept() - want) < 0.02 and len(st()['gaps']) == 1 and len(st()['moves']) == 1
         page.set_viewport_size({'width': 390, 'height': 844}); page.wait_for_timeout(500); page.screenshot(path=os.path.join(tmp, 'phone.png'), full_page=True)
         assert page.evaluate('document.documentElement.scrollWidth') <= 390
         b.close()

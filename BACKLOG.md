@@ -5,7 +5,7 @@ Bakgrund och ljudkrav: [docs/plan.md](docs/plan.md)
 
 ## Proposed runs
 
-Pågår: F-037 (flytta sektioner). Inga andra grupper.
+Inga grupper just nu.
 
 Agentens förslag: F-043 (fungera bra för fler inspelningar)
 
@@ -15,7 +15,6 @@ Agentens förslag: F-043 (fungera bra för fler inspelningar)
 |---|---|---|---|
 | D-001 | Hög | Pågår 2026-12-20, claude/sound-test | Välj metoder för eko, läckage och nivåer. Kontrollera licens för både kod och modellvikter (gratis, kommersiellt bruk, får spridas vidare). Bygg ett testflöde och prova det på fritt licensierat tal. |
 | D-002 | Hög | Pågår 2026-12-20, väntar på lyssning | Ljudtest på riktigt material enligt docs/plan.md. |
-| F-037 | Medel | Pågår 2026-12-26, claude/clever-galileo-9fbtze | Flytta sektioner (användaren 2026-12-26). Tidslinjen följer idag inspelningens egen tid och måste göras om till en lista av bitar i valfri ordning. Förslag: markera, Move, peka ut den nya platsen. Varje flytt ligger i listan Edits och kan läggas tillbaka för sig, utan att senare ändringar försvinner, även efter att projektet stängts (användarens fråga 2026-12-26). Klipp och justeringar inuti sektionen följer med. |
 | F-043 | Medel | Agentens förslag | Gör ljudkedjan mindre beroende av användarens egna avsnitt (fråga från användaren 2026-12-26). Fasta värden som är inställda på ep 1–2: tonkurvan per röst (EQ i mix.js) och mickarnas nivåskillnad (BIAS 1,5 dB). Gränserna för skydden i steg 2 är inställda på utdrag ur ep 1, 3, 5 och 6. Åtgärd: mät tonkurva och mickskillnad i varje inspelning, och prova hela kedjan på fritt licensierade inspelningar med andra röster, rum, mickar och antal personer. Ep 2 och 4 kan användas som kontroll, de har inte använts för inställningarna i steg 2. |
 | D-003 | Hög | Klar 2026-12-21 | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
 
@@ -30,6 +29,7 @@ Agentens förslag: F-043 (fungera bra för fler inspelningar)
 
 ## Done
 
+- 2026-12-26: F-037 klar. Markera, tryck Move och klicka där delen ska in (eller At the playhead). Varje flytt ligger i Edits och på tidslinjen med Put back, och kan läggas tillbaka för sig utan att senare ändringar försvinner. Klipp, tystnad och justeringar följer inspelningens tid. Piltangenterna hoppar nu i det färdiga avsnittets tid, även över klipp.
 - 2026-12-26: B-042 klar. I ekiga inspelningar lägger skyddet tillbaka ljud svagare och med ekot dämpat, och starka ljud som modellen släpper igenom dämpas också (varianten Mjukare). Räknas på det sparade resultatet, så steg 2 behöver inte köras om. Samma ljud som lyssningsfilen (avvikelse −73 dB). Samtal i ep 1, 3 och 5 oförändrade.
 - 2026-12-26: F-033 klar så långt det går att kontrollera här. Grafikdelen arbetar medan andra delar förbereds och avslutas, och överlappen är mindre (cirka 9 % mindre att räkna). Samma ljud som förut på provbiten. 16-bitars räkning på grafikdelen är inte gjord: den går inte att kontrollera i molnmiljön. Tiden på användarens Mac är inte mätt; `redipod.snd.n.timing` visar hur länge grafikdelen arbetat och väntat.
 - 2026-12-26: F-041 klar. Namn och plats väljs när man trycker på Export (webbläsare med showSaveFilePicker), annars nedladdning som förut.

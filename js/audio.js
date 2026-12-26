@@ -152,8 +152,8 @@ export class Player {
     this.out.connect(this.ctx.destination);
   }
   get playing() { return this.token > 0 && this.active; }
-  /** pieces as in Edits.timeline(); off = seconds into the silence at `from`; tail = { end, fade } for the fade-out. */
-  async play(from, pieces, onEnd, { off = 0, tail = null } = {}) {
+  /** pieces as in Edits.timeline(), first = the one to begin with, at `from` (off = seconds into it when it is a silence); tail = { end, fade } for the fade-out. */
+  async play(from, pieces, onEnd, { first = 0, off = 0, tail = null } = {}) {
     this.stop();
     this.ensure();
     if (this.ctx.state !== 'running') await this.ctx.resume();
@@ -162,15 +162,14 @@ export class Player {
     // Plan: list of [a, b, fade in, fade out] source pieces from `from`, or { gap, t, id, off } for silence
     this.plan = [];
     this.tail = tail;
-    for (const x of pieces) {
+    for (const [i, x] of pieces.entries()) {
+      if (i < first) continue;
       if (x.gap != null) {
-        if (x.t < from) continue;
-        const o = x.t === from ? off : 0;
+        const o = i === first ? off : 0;
         if (x.gap - o > 0.005) this.plan.push({ gap: x.gap - o, t: x.t, id: x.id, off: o });
         continue;
       }
-      if (x.b <= from) continue;
-      const s = Math.max(x.a, from);
+      const s = i === first ? Math.max(x.a, from) : x.a;
       if (x.b - s >= 0.01) this.plan.push([s, x.b, s === x.a, true]);
     }
     if (this.plan.length) this.plan[0][2] = false;
