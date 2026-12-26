@@ -284,3 +284,10 @@ Provat på 18 s ur ep 6 (34–52 s i utdraget), genom appens mix med 10 % zs kva
 - Fall efter ord, 1–4 kHz, tid till −20 dB per tvåminutersavsnitt: 100–205 ms, ep 1–5 med gamla metoden 105–175 ms. Mest kvar kring 4:00, 12:20, 16:20, 25:20 och 31:40.
 - Bas 60–150 Hz −15,7 dB relativt 200 Hz–4 kHz, ep 1–5 −9 till −11. Övrig klang nära.
 - YAMNet: hostning 24:44 (0,60), osäker 28:29 (0,29), skratt 32:07. De sista cirka 4 sekunderna talar 6–7 dB starkare än resten.
+
+### Röst som försvinner i ep 6 (B-049), 2026-12-26
+
+- Originalbit från användaren (15:38–28:18 i den färdiga filen, förskjutning 938,38 s), körd genom steg 1 och jämförd med den exporterade filen.
+- Hål i spektrum (samma mått som i guard): vanligt tal i mitten 3,6 dB, 18:46 4–6,5, 19:43 8–9 med nivåfall upp till 11 dB. Gränsen i ekiga inspelningar är 2 · median + 1 = 8,2 sedan B-042, så 18:46 fångas inte alls och 19:43 knappt. Det borttagna vid 19:43 har tonhöjd cirka 190 Hz, alltså den ljusa rösten.
+- 120 ställen över 6 dB på 12,5 min, sammanlagt 72 s, däribland skratt och ren efterklang.
+- Prototyp Tvåsteg: det borttagna (mix minus modellens utgång) körs en gång till genom modellen, som då behåller den rösten och dämpar dess eko. Resultatet läggs till där hålet är över cirka 4,6–5,8 dB, med faktor 1,5. Kräver ny körning på grafikdelen bara för de ställena, uppskattningsvis 10–15 % av avsnittet. Jämförs med att använda mixen utan modellen. Klipp: rost-tillbaka.mp3.
