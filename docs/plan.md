@@ -236,3 +236,10 @@ Provat på 18 s ur ep 6 (34–52 s i utdraget), genom appens mix med 10 % zs kva
 - Tappat tal på samma 18 s: F 0,90 %, K 0,67 %, M 0 %, L 0,22 %. Väntar på lyssning; valet avgör vilken modell F-032 använder.
 - Användaren om F, K, M och L (2026-12-25): F och L är bäst.
 - **NVIDIA RE-USE** provad i LiteRT-versionen (16 kHz, OpenMDW-1.1, tillåter fritt bruk). Kräver inget NVIDIA-kort: det finns en version för WebGPU i webbläsaren, inte provad här. Tung: cirka 10 gånger längre tid än ljudet på 4 kärnor i molnmiljön; enligt källan 0,45 s per sekund ljud på grafikdelen i en Mac med M4 Max. Kan enligt NVIDIA dämpa den ena rösten när två pratar samtidigt. Version N = på zs, O = direkt på linjerat original, diskanten över 7 kHz från zs. Tappat tal 0,22 % i båda (F 0,90 %, L 0,22 %). Väntar på lyssning.
+
+### NVIDIA RE-USE som gemensam metod? (2026-12-26)
+
+- Användaren: NVIDIA (N, O) är bättre än F och L i ep 6, särskilt på den manliga rösten. Svårt att skilja N och O åt på det korta klippet. Tappat tal på 41,5 s: idag 0,29 %, F 0,78 %, N 0,19 %, O 0,10 %.
+- Webbläsarversion: https://github.com/geronimi73/re-use-demo (MIT, bara egna JS-filer och WebGPU, inga beroenden i motorn; vikterna 38,6 MB från NVIDIA, OpenMDW-1.1). Enligt utvecklaren cirka 0,5 s för 2 s ljud på en MacBook med M3. Koden är läst men inte körd: agentens miljö stoppade det. Den större kostnaden vid 48 kHz undviks om modellen körs i 16 kHz och diskanten över 7 kHz tas från zs, som i klippen.
+- Prov på ep 1, 3 och 5 (14 s samtal var, och ett skratt ur ep 5): modellen kördes på den färdiga mixen utan DeepFilterNet (Echo 50 %), 90 % modell. I samtal ändras starka partier inte mer än 2 dB, talförlust 0,25–1,3 % mot 0–0,78 % idag. I skrattet försvann 11 % av de starka partierna (mer än 8 dB). Skrattskydd med samma princip som i kedjan tar tillbaka dem.
+- En gemensam metod kräver alltså skrattskydd, och ep 1–5 skulle inte längre låta exakt som idag. Väntar på lyssning.
