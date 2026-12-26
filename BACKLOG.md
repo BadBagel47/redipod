@@ -5,7 +5,10 @@ Bakgrund och ljudkrav: [docs/plan.md](docs/plan.md)
 
 ## Proposed runs
 
-Inga grupper just nu.
+Prioriterat för: mindre att gå igenom i varje avsnitt.
+
+- **A** – stark modell, medel – Bara ställen som sticker ut i det färdiga ljudet
+  - B-050 – To check bedömer ljudet efter bearbetningen, cirka 5 ställen per avsnitt med Fewer och 20 med More
 
 Agentens förslag: F-043 (fungera bra för fler inspelningar), B-048 (toppnivå i mp3)
 
@@ -18,6 +21,7 @@ Agentens förslag: F-043 (fungera bra för fler inspelningar), B-048 (toppnivå 
 | B-044 | Medel | Öppen, väntar på svar | Spardialogen kommer inte direkt när användaren trycker på Export (2026-12-26, F-041). Trolig orsak: webbläsaren saknar showSaveFilePicker (Brave har den avstängd som standard; Safari och Firefox saknar den). Webbläsaren inte bekräftad. Kontrollera även att det inte är en gammal sparad version av sidan. |
 | B-048 | Låg | Agentens förslag | Toppen i exporterad mp3 blir −0,5 dBFS i stället för högst −1 (hela ep 6, 2026-12-26), eftersom kodningen lägger till lite. Sänk taket något för mp3. Hörs normalt inte. |
 | B-049 | Medel | Väntar på beslut | Den kvinnliga rösten försvinner i den exporterade ep 6 när båda pratar tätt eller samtidigt (användaren 2026-12-26: 18:46 och 19:43). Hon hörs bättre i originalet och i mixen utan modellen, alltså tappas hon i modellsteget. Att lägga tillbaka rösten på utpekade ställen (Tvåsteg och två starkare varianter) gav ingen påtaglig skillnad. Ny prototyp: modellen dämpar bara delvis medan någon pratar (Halv, Hög), se docs/plan.md. Tills vidare: markera stället, Adjust, Echo reduction here −50 %. |
+| B-050 | Hög | Öppen | To check tar fram för många ställen som inte är något särskilt (användaren 2026-12-26, även med de nya gränserna från B-026). Mätt på utdragen, omräknat till 34 min: Fewer 53 (41 Quiet, 6 Loud, 5 Laugh), More 105. Orsak: Quiet och Loud bedöms efter nivån i inspelningen, men appen jämnar sedan ut den. I det färdiga ljudet är bara cirka 4 av Quiet-ställena mer än 8 dB under vanligt tal (17 mer än 6 dB) och 1 av Loud och Laugh mer än 6 dB över (4 mer än 5). Förslag: bedöm det färdiga ljudet. Fewer: Quiet 8 dB under, Loud och Laugh 6 dB över. More: 6 dB under, 4 dB över. Försvunnet tal och hostningar visas som förut. |
 | F-043 | Medel | Agentens förslag | Gör ljudkedjan mindre beroende av användarens egna avsnitt (fråga från användaren 2026-12-26). Fasta värden som är inställda på ep 1–2: tonkurvan per röst (EQ i mix.js) och mickarnas nivåskillnad (BIAS 1,5 dB). Gränserna för skydden i steg 2 är inställda på utdrag ur ep 1, 3, 5 och 6. Åtgärd: mät tonkurva och mickskillnad i varje inspelning, och prova hela kedjan på fritt licensierade inspelningar med andra röster, rum, mickar och antal personer. Ep 2 och 4 kan användas som kontroll, de har inte använts för inställningarna i steg 2. |
 | D-003 | Hög | Klar 2026-12-21 | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
 
