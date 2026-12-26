@@ -100,6 +100,19 @@ export function renderOriginalStereo(snd, a, b) {
  * mode 'original' gives the plain mono mix of the recording instead.
  */
 export function renderRange(snd, a, b, st = DEFAULTS, regions = [], mode = 'processed') {
+  const out = renderSound(snd, a, b, st, regions, mode);
+  // Parts made silent by hand, with 15 ms fades
+  const t0 = snd.t0 || 0, s0 = Math.max(0, a);
+  for (const r of regions) {
+    if (!r.mute) continue;
+    const i0 = Math.max(0, Math.round((r.a - t0) * SR) - s0), i1 = Math.min(out.length, Math.round((r.b - t0) * SR) - s0), F = 0.015 * SR;
+    const ra = Math.round((r.a - t0) * SR) - s0, rb = Math.round((r.b - t0) * SR) - s0;
+    for (let i = i0; i < i1; i++) out[i] *= clip(1 - Math.min(i - ra, rb - i) / Math.min(F, (rb - ra) / 2), 0, 1);
+  }
+  return out;
+}
+
+function renderSound(snd, a, b, st, regions, mode) {
   a = Math.max(0, a); b = Math.min(snd.length, b);
   if (b <= a) return new Float32Array(0);
   if (mode === 'original' || !snd.grids) {

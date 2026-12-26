@@ -106,6 +106,12 @@
         <button class="btn" id="setStartBtn" type="button">Set start here</button>
         <button class="btn" id="setEndBtn" type="button">Set end here</button>
       </div>
+      <div class="edit-tools">
+        <button class="btn btn-small" id="findStartBtn" type="button">Find start</button>
+        <button class="btn btn-small" id="findEndBtn" type="button">Find end</button>
+        <button class="btn btn-small" id="addGapBtn" type="button">Insert silence</button>
+        <button class="btn btn-small" id="pausesBtn" type="button" aria-haspopup="dialog">Shorten pauses</button>
+      </div>
       <div class="sliders" id="sliders">
         <label class="slider">
           <span class="slider-head"><span>Echo reduction</span><output class="num" id="echoOut">100 %</output></span>
@@ -227,7 +233,7 @@
             <button type="button" id="silMinus" aria-label="Less silence"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
             <output class="num" id="silValue">2&nbsp;s</output>
             <button type="button" id="silPlus" aria-label="More silence"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
-          </div><span class="setting-help">Fades out, then complete silence.</span></div>
+          </div><span class="setting-help">Counted from where the sound ends.</span></div>
         <label class="setting"><span class="setting-label">File name</span>
           <input class="field" id="fileNameInput" type="text" autocomplete="off" spellcheck="false" enterkeyhint="done"></label>
         <p class="export-note" id="exportNote" hidden></p>
@@ -259,6 +265,32 @@
       <div class="spacer"></div>
       <button class="btn btn-quiet" value="cancel">Cancel</button>
       <button class="btn btn-primary" value="ok" id="promptOk">OK</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dialog small-dialog" id="pausesDialog" aria-labelledby="pausesTitle">
+  <form method="dialog" class="dialog-inner">
+    <div class="dialog-head"><h2 id="pausesTitle">Shorten pauses</h2></div>
+    <div class="dialog-body column">
+      <div class="setting"><span class="setting-label" id="pauseOverLbl">Longer than</span>
+          <div class="stepper" role="group" aria-labelledby="pauseOverLbl">
+            <button type="button" id="pauseOverMinus" aria-label="Half a second less"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+            <output class="num" id="pauseOver"></output>
+            <button type="button" id="pauseOverPlus" aria-label="Half a second more"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+          </div></div>
+      <div class="setting"><span class="setting-label" id="pauseToLbl">Shorten to</span>
+          <div class="stepper" role="group" aria-labelledby="pauseToLbl">
+            <button type="button" id="pauseToMinus" aria-label="Shorter"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+            <output class="num" id="pauseTo"></output>
+            <button type="button" id="pauseToPlus" aria-label="Longer"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+          </div></div>
+      <p class="num" id="pauseFound" role="status"></p>
+    </div>
+    <div class="dialog-foot">
+      <div class="spacer"></div>
+      <button class="btn btn-quiet" value="cancel">Cancel</button>
+      <button class="btn btn-primary" value="ok" id="pauseDo">Shorten</button>
     </div>
   </form>
 </dialog>

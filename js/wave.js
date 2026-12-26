@@ -30,37 +30,66 @@ export class WaveView {
     const cs = getComputedStyle(document.documentElement);
     const v = (n) => cs.getPropertyValue(n).trim();
     this.col = { v1: v('--voice-1'), v2: v('--voice-2'), shade: v('--shade'), accent: v('--accent'), cut: v('--cut'),
-      cutSoft: v('--cut-soft'), playhead: v('--playhead'), muted: v('--muted'), line: v('--line-strong'), adj: v('--adj'),
+      cutSoft: v('--cut-soft'), playhead: v('--playhead'), muted: v('--muted'), line: v('--line-strong'), adj: v('--adj'), gap: v('--gap'),
       quiet: v('--flag-quiet'), loud: v('--flag-loud'), bang: v('--flag-loud'), laugh: v('--flag-laugh'), custom: v('--adj') };
   }
 
-  // Axis: the source timeline, with cuts left out when folded.
+  // Axis: the source timeline, with cuts left out when folded and with room for silences that were put in.
   hidden() { return this.fold ? this.edits.state.cuts : []; }
-  axisLength() { return this.duration - this.hidden().reduce((s, [a, b]) => s + b - a, 0); }
-  toAxis(t) {
-    let off = 0;
-    for (const [a, b] of this.hidden()) {
-      if (t >= b) off += b - a;
-      else if (t > a) return a - off;
-      else break;
-    }
-    return t - off;
+  /** Silences on the axis: { t, len, id }, the ending last. */
+  blocks() {
+    const { add, at } = this.edits.tailInfo();
+    const out = this.edits.activeGaps().map((g) => ({ t: g.t, len: g.len, id: g.id }));
+    if (add > 0.005) out.push({ t: at, len: add, id: 'tail' });
+    return out;
   }
-  toSource(x) {
-    let t = x;
-    for (const [a, b] of this.hidden()) {
-      if (t >= a) t += b - a;
-      else break;
+  /** The axis as pieces: { x, len, t } from the recording and { x, len, t, block } for silences. */
+  spans() {
+    if (this._spans) return this._spans;
+    const ev = [...this.hidden().map(([a, b]) => ({ t: a, to: b })), ...this.blocks().map((b) => ({ t: b.t, block: b }))]
+      .sort((p, q) => p.t - q.t || (p.block ? -1 : 1));
+    const out = [];
+    let t = 0, x = 0;
+    for (const e of ev) {
+      if (e.t > t) { out.push({ x, len: e.t - t, t }); x += e.t - t; t = e.t; }
+      if (e.block) { out.push({ x, len: e.block.len, t, block: e.block }); x += e.block.len; }
+      else t = Math.max(t, e.to);
     }
-    return Math.min(this.duration, t);
+    if (this.duration > t || !out.length) { out.push({ x, len: this.duration - t, t }); x += this.duration - t; }
+    out.total = x;
+    return (this._spans = out);
   }
+  axisLength() { return this.spans().total; }
+  /** Axis position of recording time t; off = seconds into a silence placed there. */
+  toAxis(t, off = 0) {
+    const s = this.spans();
+    for (const p of s) {
+      if (p.block) { if (t <= p.t) return p.x + Math.min(off, p.len); continue; }
+      if (t < p.t) return p.x;
+      if (t <= p.t + p.len) return p.x + (t - p.t) + off;
+    }
+    return s.total;
+  }
+  /** What is at an axis position: { t, off, block }. */
+  at(x) {
+    const s = this.spans();
+    let lo = 0, hi = s.length - 1;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (s[m].x <= x) lo = m; else hi = m - 1; }
+    const p = s[lo], d = Math.max(0, Math.min(p.len, x - p.x));
+    return p.block ? { t: p.t, off: d, block: p.block } : { t: p.t + d, off: 0, block: null };
+  }
+  toSource(x) { return Math.min(this.duration, this.at(x).t); }
+  /** Pixel range of a silence. */
+  blockX(b) { const p = this.spans().find((s) => s.block?.id === b.id); return p ? [this.axisToX(p.x), this.axisToX(p.x + p.len)] : [0, 0]; }
 
   setFold(on) {
     const mid = this.toSource((this.viewStart + this.viewEnd) / 2), span = this.viewEnd - this.viewStart;
     this.fold = on;
+    this._spans = null;
     this.centerOn(mid, span);
   }
   centerOn(t, span = this.viewEnd - this.viewStart) {
+    this._spans = null;
     const len = this.axisLength();
     span = Math.max(MIN_SPAN, Math.min(len, span));
     let s = this.toAxis(t) - span / 2;
@@ -84,9 +113,9 @@ export class WaveView {
     this.viewStart = s; this.viewEnd = s + span;
     this.draw();
   }
-  follow(t) {
-    const a = this.toAxis(t), span = this.viewEnd - this.viewStart;
-    if (a > this.viewEnd - span * 0.02 || a < this.viewStart) this.centerOn(this.toSource(a + span * 0.45), span);
+  follow(t, off = 0) {
+    const a = this.toAxis(t, off), span = this.viewEnd - this.viewStart;
+    if (a > this.viewEnd - span * 0.02 || a < this.viewStart) { const s = Math.max(0, Math.min(this.axisLength() - span, a - span * 0.05)); this.viewStart = s; this.viewEnd = s + span; }
   }
 
   xToAxis(x) { return this.viewStart + (x / this.wrap.clientWidth) * (this.viewEnd - this.viewStart); }
@@ -118,6 +147,10 @@ export class WaveView {
   }
 
   draw() {
+    // A view of the whole episode keeps showing all of it when silence is added or removed
+    const all = this._spans && this.viewStart < 1e-6 && this.viewEnd > this._spans.total - 1e-3 && this.drag?.kind !== 'block';
+    this._spans = null;
+    if (all) this.viewEnd = this.axisLength();
     if (this.pending) return;
     this.pending = requestAnimationFrame(() => { this.pending = 0; this.paint(); });
   }
@@ -134,6 +167,7 @@ export class WaveView {
     const step = Math.max(1, barW + (barW > 1 ? 1 : 0));
     const runs = { v1: [], v2: [] };
     for (let x = 0; x < w; x += step) {
+      if (this.at(this.xToAxis(x)).block) continue;
       const t0 = this.xToTime(x), t1 = this.xToTime(x + step);
       const i0 = Math.floor(t0 * RATE / BIN), i1 = Math.max(i0 + 1, Math.ceil(t1 * RATE / BIN));
       let l = 0, r = 0;
@@ -153,9 +187,21 @@ export class WaveView {
     const ts = this.dragValue('start') ?? start, te = this.dragValue('end') ?? end;
     // Trimmed parts
     g.fillStyle = this.col.shade;
-    const xs = this.timeToX(ts), xe = this.timeToX(te);
+    const xs = this.timeToX(ts), xe = this.timeToX(te), tail = this.edits.tailInfo();
+    const blocks = this.blocks(), last = blocks.find((b) => b.id === 'tail'), xt = last && this.drag?.kind !== 'end' ? this.blockX(last)[1] : xe;
     if (xs > 0) g.fillRect(0, 0, xs, h);
-    if (xe < w) g.fillRect(xe, 0, w - xe, h);
+    if (xt < w) g.fillRect(xt, 0, w - xt, h);
+    // Quiet recording after the fade-out is left out
+    if (tail.end < tail.at - 0.01) { const a = this.timeToX(tail.end); g.fillRect(a, 0, xe - a, h); }
+    // Silences
+    for (const b of blocks) {
+      const [a, e] = this.blockX(b);
+      if (e < 0 || a > w) continue;
+      g.fillStyle = this.col.gap; g.globalAlpha = 0.14; g.fillRect(a, 0, e - a, h); g.globalAlpha = 1;
+      g.fillRect(a, mid - 0.5, e - a, 1);
+      g.fillRect(e - 1.5, 0, 3, h);
+      g.beginPath(); g.roundRect(e - 10, mid - 16, 10, 32, 4); g.fill();
+    }
     // Cuts (shown mode)
     if (!this.fold) {
       for (const c of this.edits.activeCuts()) {
@@ -176,6 +222,7 @@ export class WaveView {
     for (const r of this.edits.state.adj) {
       const a = this.timeToX(r.a), b = this.timeToX(r.b);
       if (b < 0 || a > w) continue;
+      if (r.mute) { g.fillStyle = this.col.gap; g.globalAlpha = 0.3; g.fillRect(a, 0, Math.max(2, b - a), h); g.globalAlpha = 1; g.fillRect(a, h - 4, Math.max(2, b - a), 4); continue; }
       g.fillStyle = this.col.adj;
       g.globalAlpha = 0.1; g.fillRect(a, 0, b - a, h);
       g.globalAlpha = 0.9; g.fillRect(a, h - 4, b - a, 4);
@@ -198,7 +245,7 @@ export class WaveView {
       g.beginPath(); g.roundRect(tab, mid - 22, 10, 44, 4); g.fill();
     }
     // Playhead
-    const px = this.timeToX(this.playhead);
+    const px = this.axisToX(this.toAxis(this.playhead, this.playheadOff || 0));
     if (px >= 0 && px <= w) { g.fillStyle = this.col.playhead; g.fillRect(px - 1, 0, 2, h); }
 
     this.paintOverlay(w);
@@ -213,7 +260,7 @@ export class WaveView {
     if (!this.fold) {
       for (const c of this.edits.activeCuts()) {
         const a = this.timeToX(c.a), b = this.timeToX(c.b);
-        if (b < 0 || a > w) continue;
+        if (b < 0 || a > w || (c.pause && b - a < 60)) continue;
         const chip = document.createElement('div');
         chip.className = 'chip chip-cut';
         chip.innerHTML = `<span>Cut <span class="num">${fmtTime(c.b - c.a)}</span></span><button type="button">Restore</button>`;
@@ -234,15 +281,26 @@ export class WaveView {
         o.append(b);
       }
     }
+    for (const b of this.blocks()) {
+      const [a, e] = this.blockX(b);
+      if (e < 0 || a > w || e - a < 24) continue;
+      const chip = document.createElement('div'), tail = b.id === 'tail';
+      chip.className = 'chip chip-gap';
+      chip.innerHTML = '<span class="num"></span>' + (tail ? '' : '<button type="button" class="x">×</button>');
+      chip.children[0].textContent = `Silence ${(tail ? this.edits.tailInfo().total : b.len).toFixed(1)}\u00a0s`;
+      if (!tail) { chip.querySelector('button').onclick = () => this.hooks.onRemoveGap(b.id); chip.querySelector('button').setAttribute('aria-label', `Remove silence at ${fmtTime(b.t)}`); }
+      place(chip, a, 130);
+      chip.style.top = '44px';
+    }
     for (const r of this.edits.state.adj) {
       const a = this.timeToX(r.a), b = this.timeToX(r.b);
-      if (b < 0 || a > w) continue;
+      if (b < 0 || a > w || (r.mute && b - a < 30)) continue;
       const chip = document.createElement('div');
       chip.className = 'chip chip-adj';
       chip.innerHTML = '<span class="num"></span><button type="button" class="x">×</button>';
       chip.children[0].textContent = this.hooks.adjLabel(r);
       chip.querySelector('button').onclick = () => this.hooks.onRemoveAdj(r.id);
-      chip.querySelector('button').setAttribute('aria-label', `Remove adjustment at ${fmtTime(r.a)}`);
+      chip.querySelector('button').setAttribute('aria-label', `Remove ${r.mute ? 'silenced part' : 'adjustment'} at ${fmtTime(r.a)}`);
       place(chip, a, 160);
       chip.style.top = 'auto'; chip.style.bottom = '40px';
     }
@@ -262,13 +320,15 @@ export class WaveView {
       const chip = document.createElement('div');
       chip.className = 'chip chip-sel';
       const len = this.selection[1] - this.selection[0];
-      chip.innerHTML = `<span class="num">${fmtTime(len, len < 60)}</span><button type="button" class="alt">Adjust</button><button type="button">Cut</button>`;
-      const [adj, cut] = chip.querySelectorAll('button');
+      chip.innerHTML = `<span class="num">${fmtTime(len, len < 60)}</span><button type="button" class="alt">Adjust</button><button type="button" class="alt">Silence</button><button type="button">Cut</button>`;
+      const [adj, mute, cut] = chip.querySelectorAll('button');
+      mute.onclick = () => this.hooks.onMute();
+      mute.setAttribute('aria-label', 'Make the selected part silent, same length');
       adj.onclick = () => this.hooks.onAdjustSelection();
       adj.setAttribute('aria-label', 'Adjust the sound of the selected part');
       cut.onclick = () => this.hooks.onCut();
       cut.setAttribute('aria-label', 'Cut the selected part');
-      place(chip, this.timeToX(this.selection[0]), 200);
+      place(chip, this.timeToX(this.selection[0]), 280);
       chip.style.top = 'auto'; chip.style.bottom = '8px';
     }
   }
@@ -281,7 +341,7 @@ export class WaveView {
     const frag = [];
     for (let a = first; a <= this.viewEnd + 1e-6; a += stepS) {
       const x = this.axisToX(a);
-      if (x < 16 || x > w - 16) continue;
+      if (x < 16 || x > w - 16 || this.at(a).block) continue;
       frag.push(`<span style="left:${x}px">${fmtTime(this.toSource(a))}</span>`);
     }
     this.ruler.innerHTML = frag.join('');
@@ -329,6 +389,10 @@ export class WaveView {
 
   hitHandle(x) {
     const xs = this.timeToX(this.edits.state.start), xe = this.timeToX(this.edits.state.end);
+    for (const b of this.blocks()) {
+      const [a, e] = this.blockX(b);
+      if (x >= Math.max(a + 2, e - HANDLE_HIT) && x <= e + (b.id === 'tail' ? HANDLE_HIT : 4)) return `block:${b.id}`;
+    }
     if (Math.abs(x - xe) <= HANDLE_HIT) return 'end';
     if (Math.abs(x - xs) <= HANDLE_HIT) return 'start';
     return null;
@@ -345,9 +409,14 @@ export class WaveView {
       if (e.button !== 0 || e.target.closest('button')) return;
       const x = localX(e), handle = this.hitHandle(x);
       el.setPointerCapture(e.pointerId);
-      this.drag = handle
-        ? { kind: handle, value: this.xToTime(x), x0: x }
-        : { kind: 'select', anchor: this.xToTime(x), x0: x, moved: false };
+      if (handle?.startsWith('block:')) {
+        const id = handle.slice(6), p = this.spans().find((s) => s.block?.id === id);
+        this.drag = { kind: 'block', id, x0: x, len0: p.len, all: this.viewStart < 1e-6 && this.viewEnd > this.spans().total - 1e-3, scale: (this.viewEnd - this.viewStart) / el.clientWidth };
+      } else {
+        this.drag = handle
+          ? { kind: handle, value: this.xToTime(x), x0: x }
+          : { kind: 'select', anchor: this.xToTime(x), place: this.at(this.xToAxis(x)), x0: x, moved: false };
+      }
       e.preventDefault();
     });
     el.addEventListener('pointermove', (e) => {
@@ -359,6 +428,10 @@ export class WaveView {
         d.moved = true;
         const t = this.xToTime(x);
         this.selection = [Math.min(d.anchor, t), Math.max(d.anchor, t)];
+      } else if (d.kind === 'block') {
+        if (Math.abs(x - d.x0) < 2 && !d.moved) return;
+        d.moved = true;
+        this.hooks.onGapLength(d.id, Math.max(0.1, d.len0 + (x - d.x0) * d.scale));
       } else {
         d.value = this.xToTime(x);
       }
@@ -369,9 +442,10 @@ export class WaveView {
       if (!d) return;
       this.drag = null;
       if (d.kind === 'select') {
-        if (!d.moved) { this.setSelection(null); this.hooks.onSeek(d.anchor); }
+        if (!d.moved) { this.setSelection(null); this.hooks.onSeek(d.anchor, d.place.off); }
         else this.setSelection(this.selection);
-      } else if (d.kind === 'start') this.hooks.onTrim('start', d.value);
+      } else if (d.kind === 'block') { this.hooks.onGapDone(); if (d.all) this.centerOn(0, Infinity); }
+      else if (d.kind === 'start') this.hooks.onTrim('start', d.value);
       else if (d.kind === 'end') this.hooks.onTrim('end', d.value);
       this.draw();
     };

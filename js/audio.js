@@ -152,18 +152,26 @@ export class Player {
     this.out.connect(this.ctx.destination);
   }
   get playing() { return this.token > 0 && this.active; }
-  async play(from, segments, onEnd) {
+  /** pieces as in Edits.timeline(); off = seconds into the silence at `from`; tail = { end, fade } for the fade-out. */
+  async play(from, pieces, onEnd, { off = 0, tail = null } = {}) {
     this.stop();
     this.ensure();
     if (this.ctx.state !== 'running') await this.ctx.resume();
     const token = ++this.token;
     this.active = true;
-    // Plan: list of [a, b] source pieces from `from`
+    // Plan: list of [a, b, fade in, fade out] source pieces from `from`, or { gap, t, id, off } for silence
     this.plan = [];
-    for (const [a, b] of segments) {
-      if (b <= from) continue;
-      const s = Math.max(a, from);
-      if (b - s >= 0.01) this.plan.push([s, b, s === a, true]);
+    this.tail = tail;
+    for (const x of pieces) {
+      if (x.gap != null) {
+        if (x.t < from) continue;
+        const o = x.t === from ? off : 0;
+        if (x.gap - o > 0.005) this.plan.push({ gap: x.gap - o, t: x.t, id: x.id, off: o });
+        continue;
+      }
+      if (x.b <= from) continue;
+      const s = Math.max(x.a, from);
+      if (x.b - s >= 0.01) this.plan.push([s, x.b, s === x.a, true]);
     }
     if (this.plan.length) this.plan[0][2] = false;
     this.cursor = 0; this.pos = this.plan[0]?.[0];
@@ -181,7 +189,15 @@ export class Player {
     fill();
   }
   schedule() {
-    const [a, b, fadeIn, fadeOut] = this.plan[this.cursor];
+    const p = this.plan[this.cursor];
+    if (p.gap != null) {
+      this.items.push({ src: null, when: this.when, from: p.t, dur: p.gap, gap: p });
+      if (this.items.length > 8) this.items.shift();
+      this.when += p.gap;
+      this.cursor++; this.pos = this.plan[this.cursor]?.[0];
+      return;
+    }
+    const [a, b, fadeIn, fadeOut] = p;
     const s = this.pos, e = Math.min(b, s + 1);
     const r = this.render(Math.round(s * RATE), Math.round(e * RATE));
     const chans = Array.isArray(r) ? r : [r], y = chans[0];
@@ -189,6 +205,10 @@ export class Player {
     for (const c of chans) {
       if (fadeIn && s === a) for (let i = 0; i < Math.min(f, c.length); i++) c[i] *= i / f;
       if (fadeOut && e === b) for (let i = 0; i < Math.min(f, c.length); i++) c[c.length - 1 - i] *= i / f;
+    }
+    const tl = this.tail;
+    if (tl && tl.fade > 0 && b === tl.end && e > tl.end - tl.fade) {
+      for (const c of chans) for (let i = 0; i < c.length; i++) { const q = (s + i / RATE - (tl.end - tl.fade)) / tl.fade; if (q > 0) c[i] *= 0.5 + 0.5 * Math.cos(Math.PI * Math.min(1, q)); }
     }
     if (y.length) {
       const buf = this.ctx.createBuffer(chans.length, y.length, RATE);
@@ -207,33 +227,38 @@ export class Player {
     this.token++;
     this.active = false;
     clearTimeout(this.timer);
-    for (const it of this.items) { try { it.src.stop(); } catch (e) { /* already stopped */ } }
+    for (const it of this.items) { try { it.src?.stop(); } catch (e) { /* already stopped */ } }
     this.items = [];
   }
   /** Current position in the recording (seconds), or null when not playing. */
-  position() {
+  position() { return this.place()?.t ?? null; }
+  /** The same with how far into a silence: { t, off }. */
+  place() {
     if (!this.active || !this.items.length) return null;
-    const t = this.ctx.currentTime;
+    const now = this.ctx.currentTime;
+    const at = (it, s) => (it.gap ? { t: it.from, off: it.gap.off + s } : { t: it.from + s, off: 0 });
     for (const it of this.items) {
-      if (t < it.when) return it.from;
-      if (t < it.when + it.dur) return it.from + (t - it.when);
+      if (now < it.when) return at(it, 0);
+      if (now < it.when + it.dur) return at(it, now - it.when);
     }
     const l = this.items[this.items.length - 1];
-    return l.from + l.dur;
+    return at(l, l.dur);
   }
 }
 
 /**
- * Renders the kept parts into one mono track with `render(a, b)` (sample indices), with short
+ * Renders the kept parts and the silences between them into one mono track with `render(a, b)` (sample indices), with short
  * fades at the joins. No level change yet.
  */
-export async function renderTrack(render, segments, onProgress) {
-  const parts = segments.map(([a, b]) => [Math.round(a * RATE), Math.round(b * RATE)]).filter(([a, b]) => b > a);
+export async function renderTrack(render, pieces, onProgress) {
+  // The silence at the end is written by the encoder, after the fade-out
+  const parts = pieces.filter((x) => x.id !== 'tail').map((x) => (x.gap != null ? [0, Math.round(x.gap * RATE), true] : [Math.round(x.a * RATE), Math.round(x.b * RATE)])).filter(([a, b]) => b > a);
   const total = parts.reduce((s, [a, b]) => s + b - a, 0);
   const out = new Float32Array(total);
   const fade = Math.round(0.006 * RATE), STEP = RATE * 20;
   let o = 0, done = 0;
-  for (const [a, b] of parts) {
+  for (const [n, [a, b, silent]] of parts.entries()) {
+    if (silent) { o += b - a; done += b - a; continue; }
     for (let s = a; s < b; s += STEP) {
       const e = Math.min(b, s + STEP);
       out.set(render(s, e), o + (s - a));
@@ -243,7 +268,7 @@ export async function renderTrack(render, segments, onProgress) {
     }
     const len = b - a;
     if (o > 0) for (let i = 0; i < Math.min(fade, len); i++) out[o + i] *= i / fade;
-    if (b < Math.round(segments[segments.length - 1][1] * RATE)) for (let i = 0; i < Math.min(fade, len); i++) out[o + len - 1 - i] *= i / fade;
+    if (n < parts.length - 1) for (let i = 0; i < Math.min(fade, len); i++) out[o + len - 1 - i] *= i / fade;
     o += len;
   }
   return out;

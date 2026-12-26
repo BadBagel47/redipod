@@ -1,0 +1,112 @@
+"""Browser test of the editing tools: find start and end, silences, silenced parts, shortened pauses, the ending.
+
+Usage: python3 tests/editing.py    Needs the same as smoke.py.
+"""
+import os, sys, tempfile
+import numpy as np, soundfile as sf
+from playwright.sync_api import sync_playwright
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from smoke import serve, set_range, probe
+
+SR = 48000
+tmp = tempfile.mkdtemp()
+
+
+def make(path):
+    """Chat 0-5 s, silence, episode from 8 s, a pause at 20-22.5 s, sound ends at 36 s of 40."""
+    t = np.arange(40 * SR) / SR
+    on = ((t < 5) | ((t >= 8) & (t < 20)) | ((t >= 22.5) & (t < 36))).astype(float)
+    v1 = 0.3 * np.sin(2 * np.pi * 220 * t) * (np.sin(t * 2.1) > 0) * on
+    v2 = 0.2 * np.sin(2 * np.pi * 140 * t) * (np.sin(t * 2.1) <= 0) * on
+    n = np.random.default_rng(1).standard_normal(t.size) * 2e-4
+    sf.write(path, np.stack([v1 + 0.3 * v2 + n, v2 + 0.3 * v1 + n], 1).astype('float32'), SR, subtype='PCM_16')
+
+
+def main():
+    src = os.path.join(tmp, 'talk.wav'); make(src)
+    srv = serve(); errors = []
+    with sync_playwright() as p:
+        b = p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required'], **({'executable_path': os.environ['CHROMIUM']} if os.environ.get('CHROMIUM') else {}))
+        page = b.new_context(accept_downloads=True, viewport={'width': 1280, 'height': 1000}).new_page()
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+        page.goto(f'http://127.0.0.1:{srv.server_address[1]}/')
+        page.set_input_files('#fileInput', src)
+        page.wait_for_selector('#editorView:not([hidden])', timeout=60000)
+        page.wait_for_function("redipod.proc.state === 'done'", timeout=300000, polling=200)
+        st = lambda: page.evaluate('redipod.edits.state')
+        kept = lambda: page.evaluate('redipod.edits.keptDuration()')
+        line = lambda: page.evaluate("redipod.edits.timeline()")
+        pause = lambda: page.evaluate("redipod.player.playing") and page.keyboard.press(' ')
+        # Nothing is trimmed by itself, and the ending counts the quiet that is there: 36 s + 2 s
+        assert st()['end'] == 40 and abs(kept() - 38) < 0.2, kept()
+        page.click('#findStartBtn')
+        assert abs(st()['start'] - 7.8) < 0.2, st()['start']
+        assert page.evaluate('redipod.player.playing'), 'does not play from the new start'
+        page.click('#findStartBtn')       # the next candidate
+        first = st()['start']
+        page.click('#findStartBtn')
+        assert abs(st()['start'] - 7.8) < 0.2 or first != st()['start'], (first, st()['start'])
+        while page.is_enabled('#undoBtn'): page.click('#undoBtn')
+        page.click('#findStartBtn'); page.click('#findEndBtn')
+        assert 35.9 < st()['end'] < 37.3, st()['end']
+        assert abs(kept() - (36 - st()['start'] + 2)) < 0.2, (kept(), st())
+        pause()
+        # Playing through the ending: the clock ends on the whole length and the marker is in the silence
+        total = kept()
+        page.keyboard.press('.'); page.keyboard.press('ArrowLeft')
+        page.keyboard.press(' '); page.wait_for_function('!redipod.player.playing', timeout=20000)
+        assert page.evaluate('redipod.playheadOff') > 0.5, page.evaluate('redipod.playheadOff')
+        m, s = page.inner_text('#clockNow').split(':'); assert abs(int(m) * 60 + int(s) - total) < 1.1, (page.inner_text('#clockNow'), total)
+        # Insert silence at the playhead, drag its edge, remove, undo
+        page.evaluate("document.activeElement.blur()"); page.keyboard.press(','); page.keyboard.press('ArrowRight'); page.keyboard.press('g')
+        assert len(st()['gaps']) == 1 and abs(kept() - total - 1) < 0.01, (st()['gaps'], kept())
+        x = page.evaluate("redipod.view.blockX({ id: redipod.edits.state.gaps[0].id })"); box = page.locator('#waveWrap').bounding_box()
+        y = box['y'] + box['height'] / 2
+        page.mouse.move(box['x'] + x[1] - 3, y); page.mouse.down(); page.mouse.move(box['x'] + x[1] + 60, y, steps=6); page.mouse.up()
+        long = st()['gaps'][0]['len']; assert long > 2, long
+        page.screenshot(path=os.path.join(tmp, 'gap.png'))
+        page.keyboard.press('Control+z'); assert st()['gaps'][0]['len'] == 1, 'a drag is one undo step'
+        # Drag the ending
+        x = page.evaluate("redipod.view.blockX({ id: 'tail' })")
+        page.mouse.move(box['x'] + x[1] - 3, y); page.mouse.down(); page.mouse.move(box['x'] + x[1] + 40, y, steps=6); page.mouse.up()
+        assert st()['tail'] and st()['tail'] > 2.5, st()['tail']
+        page.keyboard.press('Control+z'); assert st()['tail'] is None
+        # Silence a part: same length, nothing heard
+        before = kept()
+        page.evaluate('redipod.view.setSelection([24, 25])'); page.keyboard.press('m')
+        assert abs(kept() - before) < 0.001 and st()['adj'][0]['mute']
+        rms = page.evaluate("""(async () => { const { renderRange } = await import('/js/engine/mix.js'); const e = redipod.edits.state;
+            const r = (a, b) => { const y = renderRange(redipod.snd, a * 48000, b * 48000, e.sound, e.adj); let s = 0; for (const v of y) s += v * v; return Math.sqrt(s / y.length); };
+            return [r(24.1, 24.9), r(23.3, 23.9), r(25.1, 25.7)]; })()""")
+        assert rms[0] == 0 and rms[1] > 1e-3 and rms[2] > 1e-3, rms
+        assert 'Silenced' in page.inner_text('#editsList') and page.locator('#checkList .k:has-text("Your selection")').count() == 0
+        # Shorten pauses, restore them
+        page.click('#pausesBtn'); page.wait_for_timeout(300); page.screenshot(path=os.path.join(tmp, 'pauses.png'))
+        assert '1 pause' in page.inner_text('#pauseFound').replace('\xa0', ' '), page.inner_text('#pauseFound')
+        page.click('#pauseDo')
+        assert abs(before - kept() - 1.7) < 0.25, (before, kept())
+        page.click('#editsList li:has-text("shortened") .btn-small'); assert abs(kept() - before) < 0.001
+        page.keyboard.press('Control+z')
+        # The file is what the timeline says, with real silence where it was put
+        want = kept(); page.click('#exportBtn'); page.click('#exportDialog [data-key=format] [data-val=wav]')
+        with page.expect_download(timeout=120000) as dl: page.click('#doExportBtn')
+        wav = os.path.join(tmp, 'out.wav'); dl.value.save_as(wav); y, _ = sf.read(wav)
+        assert abs(len(y) / SR - want) < 0.01, (len(y) / SR, want)
+        pos = page.evaluate('(() => { let t = 0; for (const x of redipod.edits.timeline()) { if (x.gap != null && x.id !== "tail") return [t, x.gap]; t += x.gap ?? x.b - x.a; } })()')
+        a = int((pos[0] + 0.02) * SR); z = int((pos[0] + pos[1] - 0.02) * SR)
+        assert abs(y[a:z]).max() == 0 and abs(y[:a - SR // 10]).max() > 0.01
+        assert abs(y[-int(1.0 * SR):]).max() == 0, 'the ending is not silent'
+        # Saved with the project
+        page.wait_for_function("document.querySelector('#saveState').textContent.includes('Saved')", timeout=5000)
+        page.reload(); page.click('#projectList li .btn-small'); page.wait_for_selector('#editorView:not([hidden])', timeout=60000)
+        assert abs(kept() - want) < 0.02 and len(st()['gaps']) == 1
+        page.set_viewport_size({'width': 390, 'height': 844}); page.wait_for_timeout(500); page.screenshot(path=os.path.join(tmp, 'phone.png'), full_page=True)
+        assert page.evaluate('document.documentElement.scrollWidth') <= 390
+        b.close()
+    assert not errors, errors
+    print('screenshots in', tmp); print('OK')
+
+
+if __name__ == '__main__':
+    main()

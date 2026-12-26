@@ -8,6 +8,8 @@ Everything happens on your own computer. The recording is never uploaded.
 
 ## What it does
 
+- **Start and end.** Find start jumps to the talk after the pause that follows an opening chat, and tries the next pause if you press again. Find end stops where the talk stops.
+- **Silence.** The silence at the end is part of the timeline, so you hear it before exporting, and quiet already in the recording counts towards it. Silence can also be put in anywhere, a cough can be silenced without changing the length, and long pauses can be shortened all at once.
 - **Studio sound.** Less room echo, both voices at the same level, quiet phrases lifted and loud ones eased, clearer speech and softer treble. It is prepared once per recording (a few minutes for a 30-minute episode, depending on the computer). After that every control plays back right away, with no re-export to hear a change.
 - **Compare.** Switch between Original and Processed at the same loudness (press B).
 - **A few controls with real numbers.** Echo reduction, voice balance and how much of the original sound to keep, each showing what it measures.
@@ -32,6 +34,9 @@ Plain keys, and every one can be changed under **All shortcuts** (or press ?). A
 | Delete | Cut the selection |
 | Esc | Clear the selection |
 | S / E | Set the start / end here |
+| Shift + S / E | Find the start / end |
+| G | Insert silence at the playhead |
+| M | Silence the selection |
 | B | Switch between original and processed sound |
 | Ctrl/⌘ + Z, Shift + Ctrl/⌘ + Z | Undo, redo |
 | + / − | Zoom |
@@ -58,7 +63,7 @@ If both mics hear both voices about equally, as with a phone's own two mics, ste
 
 No build step. Serve the folder with any static web server, for example `python3 -m http.server`, and open it in Chrome, Edge, Brave, Firefox or Safari.
 
-Test: `python3 tests/smoke.py [recording]` (needs Playwright with Chromium, numpy, soundfile and ffmpeg). Without an argument it generates a test recording. Set `CHROMIUM` to a Chromium binary to use that one instead of Playwright's own.
+Test: `python3 tests/smoke.py [recording]` (needs Playwright with Chromium, numpy, soundfile and ffmpeg). Without an argument it generates a test recording. `python3 tests/editing.py` tests the editing tools in the browser and `node tests/edits.mjs` the edit list alone. Set `CHROMIUM` to a Chromium binary to use that one instead of Playwright's own.
 
 ## Licence
 

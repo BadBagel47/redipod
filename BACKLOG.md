@@ -7,19 +7,13 @@ Bakgrund och ljudkrav: [docs/plan.md](docs/plan.md)
 
 Prioriterat för: det som görs i varje avsnitt först.
 
-- **A** – stark modell, medel – Början, slut och tystnad i tidslinjen
-  - F-034 – Knapparna Find start och Find end
-  - F-035 – Tystnaden i slutet syns, hörs och dras i tidslinjen
-  - F-030 – Varning när mickarna inte verkar sitta på varsin person
-- **B** – stark modell, medel – Pauser och störningar – bygger på A
-  - F-036 – Lägg in tystnad var som helst
-  - F-038 – Korta långa pauser på en gång
-  - F-039 – Tysta ett ställe
-- **C** – stark modell, medel – Hitta hostningar – bygger på B
-  - F-040 – Hostningar i To check, med val att klippa bort eller tysta
-- **D** – stark modell, hög – Flytta sektioner – bygger på B
+- **A** – standardmodell, medel – Välj plats före export
+  - F-041 – Spardialogen kommer när man trycker på Export; saknas stöd blir det som idag
+- **B** – stark modell, medel – Hitta hostningar
+  - F-040 – Hostningar i To check, med val att klippa bort eller tysta. Provas på slutet av Episod 5
+- **C** – stark modell, hög – Flytta sektioner
   - F-037 – Markera, välj Move och peka ut den nya platsen
-- **E** – stark modell, medel – Snabbare bearbetning med samma ljud
+- **D** – stark modell, medel – Snabbare bearbetning med samma ljud
   - F-033 – Grafikdelen får arbeta utan pauser, mindre dubbelarbete i skarvarna och 16-bitars beräkning om ljudet blir lika
 
 ## Open
@@ -29,14 +23,9 @@ Prioriterat för: det som görs i varje avsnitt först.
 | D-001 | Hög | Pågår 2026-12-20, claude/sound-test | Välj metoder för eko, läckage och nivåer. Kontrollera licens för både kod och modellvikter (gratis, kommersiellt bruk, får spridas vidare). Bygg ett testflöde och prova det på fritt licensierat tal. |
 | D-002 | Hög | Pågår 2026-12-20, väntar på lyssning | Ljudtest på riktigt material enligt docs/plan.md. |
 | F-033 | Medel | Öppen | Snabba upp steg 2 (NVIDIA-modellen) utan att offra kvalitet (användaren 2026-12-26; hela ep 6 tog cirka 15 min). Mätt i molnmiljön per del om 25,6 s: cirka 5 s arbete utanför grafikdelen (STFT, omsampling, diskant, taldetektering), då grafikdelen står still, och modellen kör 32 s ljud på grund av överlapp. Åtgärder i ordning: (1) låt grafikdelen arbeta medan processorn förbereder och avslutar andra delar, ger identiskt ljud; (2) mindre dubbelarbete i skarvarna; (3) 16-bitars beräkning på grafikdelen, bara om ljudet går att visa vara lika. Inte aktuellt: mindre modell eller hoppa över delar av ljudet. |
-| F-034 | Medel | Pågår 2026-12-26, claude/clever-galileo-9fbtze | Knappar som hittar början och slutet (användaren 2026-12-26: inget måste, men gärna en knapp man trycker på, även för slutet i stället för automatiskt som idag). Find start: letar efter tystnaden mellan snacket i början och podden, flyttar starten dit och spelar upp några sekunder; ett tryck till går till nästa kandidat. Find end: som dagens automatik (F-013) men på knapp. Ångra som vanligt. Uppmätta pauser i utdragen, sluttid: ep 6 0:12, ep 5 0:09, ep 4 0:23, ep 3 0:28, ep 2 0:30, ep 1 0:22 eller 0:30. |
-| F-035 | Hög | Pågår 2026-12-26, claude/clever-galileo-9fbtze | Tystnaden i slutet syns och hörs i tidslinjen före export, med uttoningen (användaren 2026-12-26). Längden dras i tidslinjen och sparas med projektet; exporten använder samma. Längden räknas från där ljudet tystnar, så befintlig tystnad före slutpunkten räknas in och det läggs bara till det som fattas (användarens fråga 2026-12-26; idag läggs alltid hela längden till efter slutpunkten). |
-| F-036 | Medel | Pågår 2026-12-26, claude/clever-galileo-9fbtze | Lägg in tystnad var som helst (användaren 2026-12-26). Ett block i tidslinjen vars längd går att dra. |
-| F-037 | Medel | Öppen, bygger på F-036 | Flytta sektioner (användaren 2026-12-26). Tidslinjen följer idag inspelningens egen tid och måste göras om till en lista av bitar i valfri ordning. Förslag: markera, Move, peka ut den nya platsen. Varje flytt ligger i listan Edits och kan läggas tillbaka för sig, utan att senare ändringar försvinner, även efter att projektet stängts (användarens fråga 2026-12-26). Klipp och justeringar inuti sektionen följer med. |
-| F-038 | Medel | Pågår 2026-12-26, claude/clever-galileo-9fbtze | Korta långa pauser: visa alla pauser över ett valt antal sekunder och korta dem på en gång, med Ångra. |
-| F-039 | Medel | Pågår 2026-12-26, claude/clever-galileo-9fbtze | Tysta ett ställe utan att ändra längden, för hostning och stötar. |
-| F-040 | Medel | Öppen, bygger på F-039 | Hitta hostningar (användaren 2026-12-26) och visa dem i To check, med val att klippa bort eller tysta. Provat med YAMNet (Google, Apache-2.0, 16 MB som ONNX eller 4 MB som TFLite, cirka 1 s per minut ljud): en tydlig träff i de sex utdragen, ep 4 vid 0:46 (0,68), övriga under 0,2. Ligger hostningen ovanpå tal kan den bara sänkas, inte tas bort rent. |
-| F-030 | Medel | Pågår 2026-12-26, claude/clever-galileo-9fbtze | Varna när en inspelning öppnas om mickarna inte verkar sitta på varsin person, så att det kan rättas till nästa gång. |
+| F-037 | Medel | Öppen | Flytta sektioner (användaren 2026-12-26). Tidslinjen följer idag inspelningens egen tid och måste göras om till en lista av bitar i valfri ordning. Förslag: markera, Move, peka ut den nya platsen. Varje flytt ligger i listan Edits och kan läggas tillbaka för sig, utan att senare ändringar försvinner, även efter att projektet stängts (användarens fråga 2026-12-26). Klipp och justeringar inuti sektionen följer med. |
+| F-041 | Medel | Öppen | Välj filnamn och plats när man trycker på Export, i stället för efteråt (användaren 2026-12-26). showSaveFilePicker i Chrome och Edge; i Brave är den troligen avstängd som standard. Saknas den sparas filen som idag. Avbruten dialog startar ingen export. |
+| F-040 | Medel | Öppen | Hitta hostningar (användaren 2026-12-26) och visa dem i To check, med val att klippa bort eller tysta. Provat med YAMNet (Google, Apache-2.0, 16 MB som ONNX eller 4 MB som TFLite, cirka 1 s per minut ljud): en tydlig träff i de sex utdragen (slutet av ep 5 ska ha hostningar enligt användaren, bra testmaterial), ep 4 vid 0:46 (0,68), övriga under 0,2. Ligger hostningen ovanpå tal kan den bara sänkas, inte tas bort rent. |
 | D-003 | Hög | Klar 2026-12-21 | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
 
 ## Parkerat
@@ -50,6 +39,12 @@ Prioriterat för: det som görs i varje avsnitt först.
 
 ## Done
 
+- 2026-12-26: F-034 klar. Find start flyttar starten till talet efter den längsta tydliga pausen i början och spelar upp; ett tryck till går till nästa. Find end sätter slutet där talet slutar. Slutet sätts inte längre automatiskt. Prov på utdragen: ep 2–6 rätt mönster direkt, ep 1 ger 0:22 först och 0:29 som nummer två.
+- 2026-12-26: F-035 klar. Tystnaden i slutet syns och hörs i tidslinjen med uttoningen, går att dra, och tystnad som redan finns räknas in.
+- 2026-12-26: F-036 klar. Insert silence (G) lägger 1 s vid spelhuvudet, dra i kanten för längden.
+- 2026-12-26: F-038 klar. Shorten pauses kortar alla pauser över vald längd; alla eller enstaka kan läggas tillbaka i Edits.
+- 2026-12-26: F-039 klar. Silence på en markering (M) gör den tyst med samma längd.
+- 2026-12-26: F-030 klar. En notis vid öppning och en rad under Levels säger till när båda mickarna hör båda rösterna. Ger utslag för ep 6, inte för ep 1–5.
 - 2026-12-26: F-032 klar i appen, inte provad på användarens Mac. NVIDIA RE-USE tar bort ekot i ett andra steg på datorns grafikdel, för alla avsnitt. Skydd för skratt, för den ena rösten när båda pratar samtidigt och för tal som annars försvinner. Advanced har Echo reduction method: New eller Previous (dagens metod, oförändrad). Previous används också om datorn inte klarar modellen. Valet Previous kan tas bort när användaren är nöjd med ett helt avsnitt; reserven bör vara kvar.
 - 2026-12-26: B-029 klar. Inspelningar där mickarna hör båda rösterna känns igen, kanalerna linjeras och båda rösterna får egen nivå. En rad under reglagen säger när det används.
 - 2026-12-25: D-031 klar (utredning). Version F vald: ny liten ekomodell på linjerade kanaler. Användaren: F och G mycket bättre än allt tidigare i ep 6, G stryper rösterna, F, I och J låter nästan lika. Vibr förkastad (robotaktig, hackig). Byggs in i F-032.

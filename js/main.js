@@ -5,10 +5,11 @@ import * as presets from './presets.js';
 import { renderRange, renderOriginalStereo } from './engine/mix.js';
 import { processAll, speechEnd, ENGINE_VERSION, chunkCount } from './engine/processing.js';
 import { processEcho, echoSupport, ECHO_VERSION } from './engine/echo.js';
-import { sharedShare, useShared, SHARED_LINE } from './engine/shared.js';
+import { sharedShare, earlyShare, useShared, SHARED_LINE } from './engine/shared.js';
 import { findCandidates, pickFlags, KIND_LABEL, KIND_HELP } from './engine/flags.js';
 import { measure, kBlocks, lufsOf, stereoLoudness } from './engine/measure.js';
 import * as store from './projects.js';
+import { findPauses, startCandidates, soundEnd } from './pauses.js';
 import * as keys from './keys.js';
 
 const $ = (id) => document.getElementById(id);
@@ -295,6 +296,12 @@ function startEditor(file, snd, an, project) {
   if (app.player) app.player.stop();
   app.player = new Player(renderForPlayback);
   app.edits = new Edits(snd.duration);
+  app.edits.defaultTail = presets.findPreset(app.presetId).silence;
+  app.edits.soundEnd = soundEnd(an.d, null);
+  app.startTry = null; app.playheadOff = 0;
+  // F-030: judged from the loud parts right away, so it is said before the long processing
+  app.bothHear = an.stereo && !an.sameChannels && earlyShare(an.d) > SHARED_LINE;
+  if (app.bothHear && !project?.state) toast('Both mics hear both voices about equally. See the note under Levels.');
   const def = lastDefaults();
   if (project?.state) {
     app.edits.state = app.edits.normalize({ ...app.edits.state, ...JSON.parse(JSON.stringify(project.state)) });
@@ -327,13 +334,21 @@ function startEditor(file, snd, an, project) {
       onUnfold: (t) => { setFold(false); app.view.centerOn(t); },
       onSelection: (sel) => { $('adjustSelBtn').disabled = !sel || !app.snd.ready; },
       onFlag: (key) => { openCheck(key, true); },
-      onRemoveAdj: (id) => { app.edits.removeAdj(id); toast('Adjustment removed', { label: 'Undo', run: undo }); },
+      onRemoveAdj: (id) => { const m = app.edits.state.adj.find((r) => r.id === id)?.mute; app.edits.removeAdj(id); toast(m ? 'Sound is back' : 'Adjustment removed', { label: 'Undo', run: undo }); },
+      onMute: muteSelection,
+      onRemoveGap: removeGap,
+      onGapLength: (id, len) => app.edits.live((s) => {
+        if (id === 'tail') { const t = app.edits.tailInfo(); s.tail = Math.max(1, len + t.total - t.add); } else { const g = s.gaps.find((x) => x.id === id); if (g) g.len = len; }
+      }),
+      onGapDone: () => app.edits.endLive(),
       onAdjustSelection: adjustSelection,
       adjLabel,
     });
   } else {
-    Object.assign(app.view, { an, edits: app.edits, duration: snd.duration, selection: null, fold: false, viewStart: 0, viewEnd: snd.duration, flags: [] });
+    Object.assign(app.view, { an, edits: app.edits, duration: snd.duration, selection: null, fold: false, flags: [] });
   }
+  app.view.playheadOff = 0;
+  app.view.centerOn(0, Infinity);
   setFold(false);
   syncSound();
   renderChecks();
@@ -392,7 +407,6 @@ async function startProcessing() {
   const snd = app.snd, ctl = new AbortController(), gone = () => app.snd !== snd || ctl.signal.aborted;
   app.abort?.abort();
   app.abort = ctl;
-  const again = !!snd.grids;
   snd.ready = false;
   app.proc = { state: 'running', frac: 0, left: null, steps: 1, step: 1 };
   renderProc();
@@ -428,8 +442,9 @@ async function startProcessing() {
     if (gone()) return;
     snd.ready = true;
     app.proc = { state: 'done' };
+    app.edits.soundEnd = soundEnd(app.an.d, snd.grids.vadIn);
     listPlaces();
-    if (!again) autoEnd();
+    onEditsChanged();
     renderProc();
     syncSound();
     remeasure(true);
@@ -496,19 +511,108 @@ function renderProc() {
 
 function effectiveMode() { return app.snd?.ready ? app.mode : 'original'; }
 
-/** F-013: end where speech stops, if the end has not been set by hand. */
-function autoEnd() {
-  const g = app.snd.grids, e = app.edits;
-  if (e.state.end < app.duration - 0.01) return;
-  let t = speechEnd(g.vadIn);
-  if (t == null) return;
-  if (e.state.sound.music) {
-    for (let k = g.music.length - 1; k > 0; k--) if (g.music[k] > 0.5) { t = Math.max(t, (k + 1) * 0.01); break; }
+/** F-034: jump to the talk after the clearest pause near the beginning. Pressing again tries the next one. */
+function findStart() {
+  if (!app.snd) return;
+  const list = startCandidates(app.an.d, app.snd.grids?.vadIn, app.duration);
+  if (!list.length) { toast('No clear pause near the beginning. Set the start by hand.'); return; }
+  const same = app.startTry && Math.abs(app.edits.state.start - app.startTry.t) < 0.01;
+  const n = same ? (app.startTry.n + 1) % list.length : 0, c = list[n];
+  app.startTry = { n, t: c.t };
+  if (same && list.length === 1) toast('This is the only clear pause near the beginning');
+  else {
+    app.edits.setStart(c.t);
+    toast(nb(`Start at ${fmtTime(c.t, true)}, after ${c.pause.toFixed(1)} s of silence`) + (list.length > 1 ? `. ${nb(`${n + 1} of ${list.length}`)}, press again for the next` : ''), { label: 'Undo', run: undo });
   }
-  t += 0.6;
-  if (t > app.duration - 1) return;
-  e.setEnd(t);
-  toast(nb(`End set where speech stops, ${fmtTime(t)}`), { label: 'Undo', run: undo });
+  app.view.follow(c.t);
+  playFrom(c.t);
+}
+
+/** F-034: end where the talk stops. The silence after it is worked out from the sound itself. */
+function findEnd() {
+  if (!app.snd) return;
+  const g = app.snd.grids;
+  if (!g) { toast('The end can be found when the studio sound is ready'); return; }
+  let t = speechEnd(g.vadIn) ?? soundEnd(app.an.d, null)(app.duration) + 0.35;
+  if (app.edits.state.sound.music) for (let k = g.music.length - 1; k > 0; k--) if (g.music[k] > 0.5) { t = Math.max(t, (k + 1) * 0.01); break; }
+  t = Math.min(app.duration, t + 0.6);
+  if (Math.abs(app.edits.state.end - t) < 0.01) toast('The end is already where the talk stops');
+  else { app.edits.setEnd(t); toast(nb(`End at ${fmtTime(t, true)}, where the talk stops`), { label: 'Undo', run: undo }); }
+  const from = Math.max(app.edits.state.start, t - 4);
+  app.view.follow(from);
+  playFrom(from);
+}
+
+/** F-036 */
+function insertSilence() {
+  if (!app.snd) return;
+  const { start, end } = app.edits.state, t = Math.max(start, Math.min(end, currentTime()));
+  stopPlayback();
+  app.edits.addGap(t, 1);
+  toast('1 s of silence added. Drag its right edge to change the length.', { label: 'Undo', run: undo });
+}
+function removeGap(id) {
+  app.edits.removeGap(id);
+  toast('Silence removed', { label: 'Undo', run: undo });
+}
+/** F-039 */
+function muteSelection() {
+  const sel = app.view.selection;
+  if (!sel) return;
+  app.view.setSelection(null);
+  app.edits.addMute(sel[0], sel[1]);
+  toast(app.snd.ready ? 'Made silent, same length' : 'Made silent. You hear it when the studio sound is ready.', { label: 'Undo', run: undo });
+}
+
+function setTail(v) {
+  draft.silence = v;
+  app.edits.setTail(v);
+  renderExport();
+}
+
+// ------------------------------------------------------------------ shorten pauses (F-038)
+const PAUSES_KEY = 'redipod.pauses.v1';
+let pauseSet = { over: 1.5, to: 0.8 };
+try { const v = JSON.parse(localStorage.getItem(PAUSES_KEY)); if (v?.over > 0 && v?.to > 0) pauseSet = v; } catch (e) { /* defaults */ }
+
+/** What Shorten pauses would take out: the middle of every long pause between the start and the end. */
+function pauseCuts() {
+  const s = app.edits.state, own = s.cuts.filter((c) => c[2] !== 'pause'), stop = app.edits.tailInfo().from, out = [];
+  for (const [a, b] of findPauses(app.an.d, app.snd.grids?.vadIn, pauseSet.over, app.duration)) {
+    if (a < s.start || b > stop || b - a <= pauseSet.to + 0.05) continue;
+    if (own.some(([p, q]) => p < b && q > a) || s.gaps.some((g) => g.t >= a && g.t <= b)) continue;
+    out.push([a + pauseSet.to / 2, b - pauseSet.to / 2]);
+  }
+  return out;
+}
+function renderPauses() {
+  pauseSet.to = Math.min(pauseSet.to, pauseSet.over);
+  $('pauseOver').textContent = nb(`${pauseSet.over.toFixed(1)} s`);
+  $('pauseTo').textContent = nb(`${pauseSet.to.toFixed(1)} s`);
+  const list = pauseCuts(), saved = list.reduce((s, [a, b]) => s + b - a, 0);
+  $('pauseFound').textContent = list.length ? nb(`${list.length} ${list.length === 1 ? 'pause' : 'pauses'}, ${saved < 60 ? saved.toFixed(1) + ' s' : fmtTime(saved)} shorter`) : 'No pauses that long';
+  $('pauseDo').disabled = !list.length;
+}
+function openPauses() {
+  if (!app.snd) return;
+  if (!app.snd.grids) { toast('Pauses can be found when the studio sound is ready'); return; }
+  renderPauses();
+  $('pausesDialog').showModal();
+}
+function bindPauses() {
+  const step = (id, key, by, min, max) => $(id).addEventListener('click', () => {
+    pauseSet[key] = Math.round(Math.max(min, Math.min(max, pauseSet[key] + by)) * 10) / 10;
+    renderPauses();
+  });
+  step('pauseOverMinus', 'over', -0.5, 0.5, 10); step('pauseOverPlus', 'over', 0.5, 0.5, 10);
+  step('pauseToMinus', 'to', -0.1, 0.2, 5); step('pauseToPlus', 'to', 0.1, 0.2, 5);
+  $('pausesDialog').addEventListener('close', () => {
+    if ($('pausesDialog').returnValue !== 'ok') return;
+    try { localStorage.setItem(PAUSES_KEY, JSON.stringify(pauseSet)); } catch (e) { /* not remembered */ }
+    const list = pauseCuts();
+    app.edits.setPauseCuts(list);
+    toast(`${list.length} ${list.length === 1 ? 'pause' : 'pauses'} shortened`, { label: 'Undo', run: undo });
+  });
 }
 
 // ------------------------------------------------------------------ sound settings
@@ -617,6 +721,7 @@ const CTRL = {
 const KIND_CTRLS = { quiet: ['lift', 'echo', 'orig'], laugh: ['echo', 'orig'], loud: ['level', 'echo'], bang: ['level', 'orig'], custom: ['level', 'echo', 'orig'] };
 
 function adjLabel(r) {
+  if (r.mute) return 'Silent';
   const parts = [];
   if (r.level) parts.push(`${r.level > 0 ? '+' : '−'}${Math.abs(r.level)} dB`);
   if (r.echo) parts.push(`echo ${r.echo > 0 ? '+' : '−'}${Math.abs(r.echo)} %`);
@@ -628,7 +733,7 @@ function adjLabel(r) {
 function checkItems() {
   const adj = app.edits.state.adj;
   const items = app.flags.map((f) => ({ ...f, label: KIND_LABEL[f.kind], help: KIND_HELP[f.kind], adj: adj.find((r) => r.key === f.key) }));
-  for (const r of adj) if (!r.key || r.key.startsWith('sel-')) items.push({ kind: 'custom', key: r.key || r.id, a: r.a, b: r.b, label: 'Your selection', help: `${fmtTime(r.b - r.a, true)} long`, adj: r });
+  for (const r of adj) if (!r.mute && (!r.key || r.key.startsWith('sel-'))) items.push({ kind: 'custom', key: r.key || r.id, a: r.a, b: r.b, label: 'Your selection', help: `${fmtTime(r.b - r.a, true)} long`, adj: r });
   items.sort((p, q) => p.a - q.a);
   return items;
 }
@@ -830,7 +935,7 @@ function onEditsChanged() {
   if (app.view) app.view.draw();
   remeasure();
   scheduleSave();
-  if (app.player.playing) playFrom(currentTime());
+  if (app.player.playing) { const p = app.player.place(); playFrom(p?.t ?? app.playhead, p?.off ?? 0); }
   onMethod();
 }
 
@@ -855,9 +960,25 @@ function renderEditsList() {
   };
   const secs = (s) => nb(s < 60 ? `${s.toFixed(1)} s` : fmtTime(s));
   if (start > 0.001) row('var(--accent)', `Start ${fmtTime(start, true)}`, nb(`First ${secs(start)} removed`), 'Reset', 'Reset the start', () => app.edits.setStart(0), start);
-  for (const c of app.edits.activeCuts()) {
+  const cuts = app.edits.activeCuts(), short = cuts.filter((c) => c.pause);
+  if (short.length) {
+    row('var(--cut)', nb(`${short.length} ${short.length === 1 ? 'pause' : 'pauses'} shortened`), nb(`${secs(short.reduce((s, c) => s + c.b - c.a, 0))} removed`), 'Restore', 'Restore all shortened pauses',
+      () => { app.edits.setPauseCuts([]); toast('Pauses restored', { label: 'Undo', run: undo }); }, short[0].a);
+    if (short.length > 1) {
+      const li = document.createElement('li'), b = document.createElement('button');
+      li.className = 'more';
+      b.type = 'button'; b.className = 'link-btn'; b.textContent = app.showPauses ? 'Hide each pause' : 'Show each pause';
+      b.setAttribute('aria-expanded', String(!!app.showPauses));
+      b.onclick = () => { app.showPauses = !app.showPauses; renderEditsList(); };
+      li.append(b); list.append(li);
+    }
+  }
+  for (const c of cuts) {
+    if (c.pause) { if (app.showPauses && short.length > 1) row('var(--cut)', `Pause ${fmtTime(c.a, true)}`, nb(`${secs(c.b - c.a)} removed`), 'Restore', `Restore the pause at ${fmtTime(c.a)}`, () => restoreCut(c.i, 'Pause restored'), c.a); continue; }
     row('var(--cut)', `Cut ${fmtTime(c.a, true)}`, nb(`${secs(c.b - c.a)} removed`), 'Restore', `Restore cut at ${fmtTime(c.a)}`, () => restoreCut(c.i), c.a);
   }
+  for (const g of app.edits.activeGaps()) row('var(--gap)', `Silence ${fmtTime(g.t, true)}`, nb(`${secs(g.len)} added`), 'Remove', `Remove the silence at ${fmtTime(g.t)}`, () => removeGap(g.id), g.t);
+  for (const r of app.edits.state.adj) if (r.mute) row('var(--gap)', `Silenced ${fmtTime(r.a, true)}`, nb(`${secs(r.b - r.a)}, same length`), 'Restore', `Restore the sound at ${fmtTime(r.a)}`, () => { app.edits.removeAdj(r.id); toast('Sound is back', { label: 'Undo', run: undo }); }, r.a);
   if (end < d - 0.001) row('var(--accent)', `End ${fmtTime(end, true)}`, nb(`Last ${secs(d - end)} removed`), 'Reset', 'Reset the end', () => app.edits.setEnd(d), end);
   if (!list.children.length) {
     const li = document.createElement('li');
@@ -865,8 +986,8 @@ function renderEditsList() {
     li.textContent = 'No edits yet';
     list.append(li);
   }
-  const removed = d - app.edits.keptDuration();
-  $('editsSummary').textContent = removed > 0.05 ? nb(`${fmtTime(app.edits.keptDuration())} kept, ${fmtTime(removed)} removed`) : nb(`${fmtTime(d)} in total`);
+  const tail = app.edits.tailInfo(), total = app.edits.keptDuration();
+  $('editsSummary').textContent = nb(`${fmtTime(total)} in total`) + (tail.total > 0 ? nb(`, ending with ${tail.total.toFixed(1)} s of silence`) : '');
 }
 
 function renderLevels(segs) {
@@ -886,6 +1007,7 @@ function renderLevels(segs) {
   const notes = [];
   if (app.an.clipped > 20) notes.push('The recording clips (hits the top level) in places. That cannot be repaired afterwards; record a little lower next time.');
   if (app.an.sameChannels) notes.push('Both channels are the same, so the voices cannot be told apart. Recording one mic per channel works best.');
+  if (app.an.stereo && !app.an.sameChannels && app.bothHear) notes.push('Both mics hear both voices about equally, so there was probably not one mic on each person. That gives more room echo. Clip one mic to each person next time.');
   if (!app.an.stereo) notes.push('This is a mono file, so the voices cannot be told apart.');
   const ol = loudness(app.an.blocks, segs);
   if (ol != null && ol < -45) notes.push('The recording is very quiet, so noise is raised along with the voices.');
@@ -909,65 +1031,70 @@ function cutSelection() {
   app.view.setSelection(null);
   if (app.edits.addCut(sel[0], sel[1])) toast(nb(`Cut ${fmtTime(sel[1] - sel[0], true)}`), { label: 'Undo', run: undo });
 }
-function restoreCut(i) {
+function restoreCut(i, text = 'Cut restored') {
   app.edits.removeCut(i);
-  toast('Cut restored', { label: 'Undo', run: undo });
+  toast(text, { label: 'Undo', run: undo });
 }
 function undo() { if (app.edits.undo()) app.view.setSelection(null); }
 function redo() { if (app.edits.redo()) app.view.setSelection(null); }
 
 // ------------------------------------------------------------------ playback
-function keptPosition(t) {
-  // Playback time within the kept audio for a recording position.
+function keptPosition(t, off = 0) {
+  // Playback time in the finished episode for a recording position (off = seconds into a silence there).
   let acc = 0;
-  for (const [a, b] of app.edits.segments()) {
-    if (t < a) return acc;
-    if (t <= b) return acc + (t - a);
-    acc += b - a;
+  for (const x of app.edits.timeline()) {
+    if (x.gap != null) { if (t <= x.t) return acc + Math.min(off, x.gap); acc += x.gap; continue; }
+    if (t < x.a) return acc;
+    if (t <= x.b) { if (t < x.b || !off) return acc + (t - x.a); }
+    acc += x.b - x.a;
   }
   return acc;
 }
 function currentTime() { return app.player.position() ?? app.playhead; }
-function seek(t) {
-  app.playhead = Math.max(0, Math.min(app.duration, t));
-  app.view.playhead = app.playhead;
-  $('clockNow').textContent = fmtTime(keptPosition(app.playhead));
+function seek(t, off = 0) {
+  setPlayhead(Math.max(0, Math.min(app.duration, t)), off);
   app.view.draw();
-  if (app.player.playing) playFrom(app.playhead);
+  if (app.player.playing) playFrom(app.playhead, off);
 }
-function playFrom(t) {
-  const segs = app.edits.segments();
-  const last = segs[segs.length - 1];
-  if (t >= last[1] - 0.05 || t < segs[0][0]) t = segs[0][0];
-  app.player.play(t, segs, () => {
+function setPlayhead(t, off = 0) {
+  app.playhead = t; app.playheadOff = off;
+  app.view.playhead = t; app.view.playheadOff = off;
+  $('clockNow').textContent = fmtTime(keptPosition(t, off));
+}
+function playFrom(t, off = 0) {
+  const line = app.edits.timeline(), tail = app.edits.tailInfo(), segs = app.edits.segments();
+  if (!segs.length) return;
+  const first = line[0].t ?? line[0].a, len = line.find((x) => x.id === 'tail')?.gap ?? 0;
+  // At the very end, or before the start: play from the start
+  if ((t >= tail.end - 0.05 && !(off > 0 && off < len - 0.05) && !line.some((x) => x.gap != null && x.id !== 'tail' && x.t >= t)) || t < first) { t = first; off = 0; }
+  app.player.play(t, line, () => {
     $('playBtn').classList.remove('playing');
     $('playBtn').setAttribute('aria-label', 'Play');
-    app.playhead = segs[segs.length - 1][1];
-  });
+    setPlayhead(tail.at, len);
+    app.view.draw();
+  }, { off, tail });
   $('playBtn').classList.add('playing');
   $('playBtn').setAttribute('aria-label', 'Pause');
   tick();
 }
 function stopPlayback() {
   if (!app.player) return;
-  const t = app.player.position();
+  const p = app.player.place();
   app.player.stop();
-  if (t != null) app.playhead = t;
+  if (p) setPlayhead(p.t, p.off);
   $('playBtn').classList.remove('playing');
   $('playBtn').setAttribute('aria-label', 'Play');
 }
 function togglePlay() {
   if (!app.snd) return;
   if (app.player.playing) stopPlayback();
-  else playFrom(app.playhead);
+  else playFrom(app.playhead, app.playheadOff);
 }
 function tick() {
-  const t = app.player.position();
-  if (t == null) { app.view.draw(); return; }
-  app.playhead = t;
-  app.view.playhead = t;
-  app.view.follow(t);
-  $('clockNow').textContent = fmtTime(keptPosition(t));
+  const p = app.player.place();
+  if (!p) { app.view.draw(); return; }
+  setPlayhead(p.t, p.off);
+  app.view.follow(p.t, p.off);
   app.view.draw();
   requestAnimationFrame(tick);
 }
@@ -977,7 +1104,7 @@ let draft = null;
 
 function openExport() {
   if (!app.snd) return;
-  draft = { ...presets.findPreset(app.presetId) };
+  draft = { ...presets.findPreset(app.presetId), silence: app.edits.tailInfo().total };
   const base = app.file.name.replace(/\.[^.]+$/, '').replace(/[-_ ]*raw$/i, '').trim() || 'episode';
   $('fileNameInput').value = base;
   $('exportProgress').hidden = true;
@@ -1009,7 +1136,7 @@ function renderExport() {
   $('helpRate').textContent = 'Apple recommends 96–128 for mono.';
   $('silValue').textContent = nb(`${draft.silence} s`);
   renderExportNote();
-  const kept = app.edits.keptDuration(), total = kept + draft.silence;
+  const total = app.edits.keptDuration();
   const mb = draft.format === 'mp3' ? (total * draft.kbps) / 8 / 1000 : (total * RATE * 3 * draft.channels) / 1e6;
   const ext = draft.format;
   const cuts = app.edits.activeCuts().length;
@@ -1035,7 +1162,8 @@ function presetButton(p, own) {
     if (i) b.children[1].append(' · ');
     b.children[1].append(Object.assign(document.createElement('span'), { textContent: part }));
   });
-  b.onclick = () => { app.presetId = p.id; presets.rememberPreset(p.id); draft = { ...p }; syncPresetLabel(); renderExport(); };
+  // A preset also says how long the silence at the end is
+  b.onclick = () => { app.presetId = p.id; presets.rememberPreset(p.id); draft = { ...p }; syncPresetLabel(); app.edits.setTail(null); renderExport(); };
   if (!own) return b;
   const row = document.createElement('div');
   row.className = 'preset-row';
@@ -1058,6 +1186,7 @@ function presetButton(p, own) {
 
 function syncPresetLabel() {
   $('presetLabel').textContent = presets.findPreset(app.presetId).name;
+  if (app.edits) { app.edits.defaultTail = presets.findPreset(app.presetId).silence; onEditsChanged(); }
   if (app.snd) { renderLevels(app.edits.segments()); remeasure(); }
 }
 
@@ -1111,7 +1240,7 @@ async function doExport() {
     renderExport();
     if (result === 'error') { status.textContent = 'The studio sound could not be prepared, so nothing was exported.'; return; }
   }
-  const segs = app.edits.segments();
+  const segs = app.edits.segments(), tail = app.edits.tailInfo();
   stopPlayback();
   setExportBusy(true);
   const progress = (f, text) => { fill.style.width = Math.round(f * 100) + '%'; status.textContent = text; };
@@ -1119,14 +1248,14 @@ async function doExport() {
     const st = app.edits.state;
     progress(0, 'Making the studio sound');
     const sound = { ...st.sound, music: st.sound.music || !!p.music };
-    const mono = await renderTrack((a, b) => renderRange(app.snd, a, b, sound, st.adj), segs,
+    const mono = await renderTrack((a, b) => renderRange(app.snd, a, b, sound, st.adj), app.edits.timeline(),
       (f) => progress(f * 0.45, 'Making the studio sound'));
     const measured = lufsOf(kBlocks(mono));
     // Target loudness, or the recording's own loudness when the preset keeps the level
     const target = p.lufs != null ? p.lufs - (p.channels === 2 ? 3.01 : 0) : loudness(app.an.blocks, segs);
     const gainDb = measured != null && target != null ? target - measured : 0;
     progress(0.5, 'Setting the level');
-    finishTrack(mono, gainDb, 0.6);
+    finishTrack(mono, gainDb, tail.fade);
     // The limiter lowers loudness a little; top up so the file lands on the target
     const topUp = async (aim) => {
       for (let i = 0; i < 3 && aim != null; i++) {
@@ -1145,10 +1274,10 @@ async function doExport() {
     }
     let blob;
     if (p.format === 'mp3') {
-      blob = await encodeMp3(mono, p.channels, p.kbps, p.silence, (f) => progress(0.5 + f * 0.5, 'Making the MP3 file'));
+      blob = await encodeMp3(mono, p.channels, p.kbps, tail.add, (f) => progress(0.5 + f * 0.5, 'Making the MP3 file'));
     } else {
       progress(0.7, 'Making the WAV file');
-      blob = encodeWav(mono, p.channels, p.silence);
+      blob = encodeWav(mono, p.channels, tail.add);
     }
     progress(1, 'Done');
     download(blob, `${name}.${p.format}`);
@@ -1244,6 +1373,10 @@ function runAction(id) {
     case 'deselect': app.markIn = null; if (!app.view.selection) return false; app.view.setSelection(null); break;
     case 'setStart': app.edits.setStart(currentTime()); break;
     case 'setEnd': app.edits.setEnd(currentTime()); break;
+    case 'findStart': findStart(); break;
+    case 'findEnd': findEnd(); break;
+    case 'gap': insertSilence(); break;
+    case 'mute': if (!app.view.selection) return false; muteSelection(); break;
     case 'undo': undo(); break;
     case 'redo': redo(); break;
     case 'zoomIn': app.view.zoom(2); break;
@@ -1257,6 +1390,7 @@ function runAction(id) {
 
 const TIPS = {
   playBtn: ['play', 'Play or pause'], setStartBtn: ['setStart', 'Set start here'], setEndBtn: ['setEnd', 'Set end here'],
+  findStartBtn: ['findStart', 'Find where the episode starts'], findEndBtn: ['findEnd', 'Find where the talk ends'], addGapBtn: ['gap', 'Insert silence at the playhead'],
   zoomIn: ['zoomIn', 'Zoom in'], zoomOut: ['zoomOut', 'Zoom out'], undoBtn: ['undo', 'Undo'], redoBtn: ['redo', 'Redo'],
   modeOriginal: ['compare', 'Original'], modeProcessed: ['compare', 'Processed'],
 };
@@ -1442,6 +1576,11 @@ function bind() {
   $('redoBtn').addEventListener('click', redo);
   $('setStartBtn').addEventListener('click', () => app.edits.setStart(currentTime()));
   $('setEndBtn').addEventListener('click', () => app.edits.setEnd(currentTime()));
+  $('findStartBtn').addEventListener('click', findStart);
+  $('findEndBtn').addEventListener('click', findEnd);
+  $('addGapBtn').addEventListener('click', insertSilence);
+  $('pausesBtn').addEventListener('click', openPauses);
+  bindPauses();
 
   bindSliders();
   $('exportBtn').addEventListener('click', openExport);
@@ -1459,8 +1598,8 @@ function bind() {
       renderExport();
     });
   }
-  $('silMinus').addEventListener('click', () => { draft.silence = Math.max(0, draft.silence - 1); renderExport(); });
-  $('silPlus').addEventListener('click', () => { draft.silence = Math.min(10, draft.silence + 1); renderExport(); });
+  $('silMinus').addEventListener('click', () => setTail(Math.max(0, Math.ceil(draft.silence) - 1)));
+  $('silPlus').addEventListener('click', () => setTail(Math.min(30, Math.floor(draft.silence) + 1)));
   $('fileNameInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); doExport(); } });
   $('savePresetBtn').addEventListener('click', async () => {
     const name = await ask({ title: 'Save as preset', text: presets.describe(draft), value: 'My preset', ok: 'Save' });

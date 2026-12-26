@@ -94,7 +94,7 @@ def main():
         page.keyboard.press('Escape')
         assert page.evaluate('redipod.view.selection') is None
         page.keyboard.press('0')
-        assert page.evaluate('[redipod.view.viewStart, redipod.view.viewEnd]') == [0, dur]
+        assert page.evaluate('[redipod.view.viewStart, redipod.view.viewEnd]') == [0, page.evaluate('redipod.view.axisLength()')]
         # F-024: drag the overview box's edges to zoom, its middle to move
         ov = page.locator('#overviewWrap').bounding_box()
         def drag_from(sel, to_frac):
@@ -343,8 +343,8 @@ def main():
     print(f'mp3: {ms["codec_name"]} ch={ms["channels"]} {ms["sample_rate"]} Hz {ms.get("bit_rate")} bps {md:.2f}s loudness {lufs} LUFS')
     print(f'wav: ch={ws["channels"]} {wd:.2f}s, backup {os.path.getsize(backup) / 1e6:.1f} MB')
     assert ms['channels'] == 1 and ms['bit_rate'] == '96000'
-    assert abs(md - (kept + 2)) < 0.15, (md, kept)
-    assert ws['channels'] == 2 and abs(wd - (kept + 2)) < 0.05, (wd, kept)
+    assert abs(md - kept) < 0.15, (md, kept)   # kept includes the silence at the end
+    assert ws['channels'] == 2 and abs(wd - kept) < 0.05, (wd, kept)
     assert abs(float(lufs) + 19) < 1.0, lufs
     assert playing and moved
     bad = [e for e in errors if 'favicon' not in e]

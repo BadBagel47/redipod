@@ -11,6 +11,7 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 
 ## Nuläge
 
+- 2026-12-26: Nya redigeringsverktyg: Find start, Find end, tystnad i tidslinjen (även slutet), Shorten pauses, tysta en markering, varning för mickplacering. Redigeringslistan bygger på `Edits.timeline()`, en lista av bitar i ordning, som förberedelse för att flytta sektioner (F-037). Snabba tester: tests/edits.mjs och tests/editing.py.
 - 2026-12-26: Ny ekoborttagning (NVIDIA RE-USE, WebGPU) som steg 2 för alla avsnitt, med skydd, och rätt mickblandning när mickarna hör båda rösterna (F-032, B-029). Testas i smoke.py med en ersättare för grafikdelen; med `?gpu=any` körs den riktiga modellen i mjukvara (cirka 5 min per 2 s ljud).
 - 2026-12-25: Export ger bara studioljudet och väntar på bearbetningen om den inte är klar (B-027).
 - 2026-12-22: To check-listan har inget tak längre och ett val Fewer/More (F-025).
@@ -50,7 +51,7 @@ Användarens beslut 2026-12-20:
 - Den tunga bearbetningen sparas i webbläsaren (cirka 1,4 GB per timme ljud) så att projekt öppnas direkt och avbruten bearbetning fortsätter; varje projekt kan frigöra sitt utrymme (användarens beslut 2026-12-22, F-020).
 - To check-listan (2026-12-22, F-025): inget tak och inget fast antal per sort. Alla ställen som är tydligt relevanta tas med, även om de är många; inget tas med bara för att fylla listan.
 - Ekoborttagning (2026-12-26, F-032): NVIDIA RE-USE för alla avsnitt, alltid med skrattskydd. Generativa modeller som återskapar rösten (vibr) används inte, de låter robotaktiga.
-- Början och slutet klipps med knappar som användaren trycker på, inte automatiskt (2026-12-26, F-034). Slutet är automatiskt tills F-034 är byggd.
+- Början och slutet klipps med knappar som användaren trycker på, inte automatiskt (2026-12-26, F-034).
 - Export ger bara studioljudet, aldrig originalet. Trycker man Export innan bearbetningen är klar väntar exporten och körs när den är klar (användarens beslut 2026-12-25, B-027).
 - Förval och projekt sparas i webbläsaren utan cookie-ruta, eftersom inget lämnar datorn (användarens beslut 2026-12-21).
 

@@ -21,6 +21,7 @@
   --playhead: #17181b;
   --shadow: 0 24px 60px rgba(20, 20, 30, .18);
   --adj: #1f8a46;
+  --gap: #0b7285;
   --flag-quiet: #7a5cd6;
   --flag-loud: #d9572c;
   --flag-laugh: #11888a;
@@ -50,6 +51,7 @@
     --playhead: #ffffff;
     --shadow: 0 24px 80px rgba(0, 0, 0, .55);
     --adj: #7bd88f;
+    --gap: #66d9e8;
     --flag-quiet: #c9b6ff;
     --flag-loud: #ff8a65;
     --flag-laugh: #63d2d4;
@@ -239,6 +241,7 @@ button, .btn, [role="button"] { -webkit-user-select: none; user-select: none; -w
 .hint { margin-top: 8px; font-size: .8125rem; color: var(--muted); }
 
 .transport { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+.edit-tools { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 8px; }
 .play {
   width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--text); color: var(--bg);
   display: grid; place-items: center; cursor: pointer; transition: transform .12s ease-out;
@@ -258,6 +261,7 @@ button, .btn, [role="button"] { -webkit-user-select: none; user-select: none; -w
 .edits .kind { width: 10px; height: 10px; border-radius: 3px; flex: none; }
 .edits .what { flex: 1; min-width: 0; }
 .edits .what small { display: block; color: var(--muted); font-size: .8125rem; }
+.edits .more { justify-content: center; background: none; border: 0; padding: 0; min-height: 0; }
 .edits .empty { justify-content: center; color: var(--muted); background: none; border-style: dashed; }
 .summary { margin-top: 10px; color: var(--muted); font-size: .875rem; }
 .level-row { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
@@ -319,7 +323,8 @@ input[type="range"]:disabled { cursor: default; opacity: .5; }
 }
 .pin.done { opacity: .45; }
 .chip-adj { background: var(--card); border-color: var(--adj); color: var(--text); }
-.chip-adj .x { min-width: 30px; padding: 0; background: transparent; color: var(--muted); font-size: 1rem; }
+.chip-gap { background: var(--card); border-color: var(--gap); color: var(--text); }
+.chip-gap .x, .chip-adj .x { min-width: 30px; padding: 0; background: transparent; color: var(--muted); font-size: 1rem; }
 .chip-sel button.alt { background: var(--sunken); color: var(--text); }
 
 /* Dialogs */

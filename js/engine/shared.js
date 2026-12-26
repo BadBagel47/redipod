@@ -20,6 +20,14 @@ export function sharedShare(diff, vad) {
 }
 export const SHARED_LINE = 0.45;
 
+/** The same judged from the loud parts only, before any processing: 0.03-0.17 in episodes 1–5, 0.63 in episode 6. */
+export function earlyShare(d) {
+  const l = Float32Array.from(d[0], (v, k) => Math.max(v, d[1][k])), line = percentile(l, 60) - 6;
+  let n = 0, s = 0;
+  for (let k = 0; k < l.length; k++) if (l[k] > line) { n++; if (Math.abs(d[0][k] - d[1][k] + 1.5) < 3) s++; }
+  return n > 100 ? s / n : 0;
+}
+
 /** Changes snd.grids so the mixer adds the lined-up channels. Pauses now and then so the page stays responsive. */
 export async function useShared(snd, isStale = () => false) {
   const g = snd.grids, T = snd.length, K = Math.max(1, Math.floor(T / STEP)), [X0, X1] = snd.x;
