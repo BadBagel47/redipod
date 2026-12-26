@@ -276,3 +276,11 @@ Provat på 18 s ur ep 6 (34–52 s i utdraget), genom appens mix med 10 % zs kva
 - Mätt i starkt tal, modellens utgång mot mixen den fick: fasavvikelse 18° i ep 6 mot 2–3° i ep 1, 3 och 5; hopp i dämpningen mellan närliggande frekvenser 5,8 dB mot cirka 2,6; mellan rutor i tid 6,2 mot cirka 2,8.
 - Prototyp Naturlig: dämpning per ruta = |modell| / |mix|, begränsad till −14 till +2 dB, utjämnad (1,2 frekvensband, 0,8 rutor, STFT 2048/512), lagd på mixen med mixens fas. Ep 6: fas 1°, hopp 1,9 och 2,2 dB. Fall efter ord på 100 ms i 1–4 kHz −22,4 dB mot −24,4 för modellen och −17,3 för mixen, alltså det mesta av ekodämpningen kvar.
 - Mellan: hälften modell, hälften Naturlig. Klipp: metalliskt.mp3. Väntar på lyssning.
+
+### Hela ep 6 exporterad från appen, analyserad 2026-12-26
+
+- 34:22,6, mono mp3 96 kbps, −19,0 LUFS, LRA 5,3 LU, sann topp −0,5 dBFS (målet −1, mp3-kodningen lägger till). Talnivån per minut −19,9 till −22,2 dB. Inga knäppar. En paus över 1,2 s (4:30). Helt tyst sista 2,0 s.
+- Ekorättningen B-042 är med: där den förra exporten hade mixen tillbaka (likhet 0,994) är likheten nu 0,972, som i prototypen (0,967).
+- Fall efter ord, 1–4 kHz, tid till −20 dB per tvåminutersavsnitt: 100–205 ms, ep 1–5 med gamla metoden 105–175 ms. Mest kvar kring 4:00, 12:20, 16:20, 25:20 och 31:40.
+- Bas 60–150 Hz −15,7 dB relativt 200 Hz–4 kHz, ep 1–5 −9 till −11. Övrig klang nära.
+- YAMNet: hostning 24:44 (0,60), osäker 28:29 (0,29), skratt 32:07. De sista cirka 4 sekunderna talar 6–7 dB starkare än resten.
