@@ -258,3 +258,10 @@ Provat på 18 s ur ep 6 (34–52 s i utdraget), genom appens mix med 10 % zs kva
 - **Mickar som hör båda rösterna** (`js/engine/shared.js`): andel tal där mickarna skiljer mindre än 3 dB är 0,06–0,24 i ep 1–5 och 0,76 i ep 6, gräns 0,45. Fördröjningarna hittas automatiskt (26,5 och 3,4 samplingar i ep 6). Röst 2 känns nu igen (24 % av talet).
 - **Reserv:** utan WebGPU, med en mjukvaruemulerad grafikdel eller om modellen stannar används Previous.
 - Användarens Mac 2026-12-26: hela ep 6 (cirka 34:20) tog cirka 15 minuter i steg 2 (2,3 gånger snabbare än realtid). Steg 1 gick fort, tiden är inte mätt. Ljudet är inte bedömt än.
+
+### Eko som kommer tillbaka i ep 6 (B-042), 2026-12-26
+
+- Användarens exporterade fil (3 min, 11,48 s in i originalutdraget) jämförd med mixen: vid 0:48, 1:39–1:40, 2:34 och 2:39 lägger skyddet tillbaka mixen med ekot kvar. Vid 0:59–1:00 släpper modellen själv igenom ett starkt ljud nästan orört (likhet med mixen över 0,98).
+- Hålmåttet i guard innehåller modellens allmänna nivåsänkning (3,6 dB i ep 6, cirka 0,8 i ep 1–5), så median + 2,2 dB blev för känsligt.
+- Prototyp utanför appen: ekighet `room` = (median av hål − 1,5) / 1,5, 0–1. Hålgräns max(2,7, 2 · median + 1). Nivågräns 2 + 2 · room, bredd 3 + room dB. Ersättningsljudet, och modellens ljud där likheten med mixen är över 0,955–0,98 i starka partier, får dämpad sen efterklang: beta 1,6 · room, t60 0,8 s, golv −9 dB, stängning 90 ms, 120–3000 Hz (tonas ut till 5000). Räknas på den sparade modellutgången, så steg 2 behöver inte köras om.
+- Effekt i filen: skyddet är aktivt 4 % av tiden i stället för 7 %, dämpning av genomsläppt ljud 9 %. Ep 1, 3 och 5: room 0, ingen dämpning i samtalsutdragen. Väntar på lyssning (idag, rättad, utan skydd).

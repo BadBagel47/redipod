@@ -5,15 +5,18 @@ Bakgrund och ljudkrav: [docs/plan.md](docs/plan.md)
 
 ## Proposed runs
 
-Prioriterat för: det som görs i varje avsnitt först.
+Prioriterat för: ljudet först, sedan det som görs i varje avsnitt.
 
-- **A** – standardmodell, medel – Välj plats före export
+- **A** – stark modell, hög – Mindre eko i ekiga inspelningar
+  - B-042 – Skyddet släpper inte längre tillbaka ekot, och genomsläppta starka ljud dämpas
+  - Fråga: Låter den rättade versionen bättre än idag på de fem ställena? Eller låter det ännu bättre utan skydd?
+- **B** – standardmodell, medel – Välj plats före export
   - F-041 – Spardialogen kommer när man trycker på Export; saknas stöd blir det som idag
-- **B** – stark modell, medel – Hitta hostningar
+- **C** – stark modell, medel – Hitta hostningar
   - F-040 – Hostningar i To check, med val att klippa bort eller tysta. Provas på slutet av Episod 5
-- **C** – stark modell, hög – Flytta sektioner
+- **D** – stark modell, hög – Flytta sektioner
   - F-037 – Markera, välj Move och peka ut den nya platsen
-- **D** – stark modell, medel – Snabbare bearbetning med samma ljud
+- **E** – stark modell, medel – Snabbare bearbetning med samma ljud
   - F-033 – Grafikdelen får arbeta utan pauser, mindre dubbelarbete i skarvarna och 16-bitars beräkning om ljudet blir lika
 
 ## Open
@@ -24,7 +27,7 @@ Prioriterat för: det som görs i varje avsnitt först.
 | D-002 | Hög | Pågår 2026-12-20, väntar på lyssning | Ljudtest på riktigt material enligt docs/plan.md. |
 | F-033 | Medel | Öppen | Snabba upp steg 2 (NVIDIA-modellen) utan att offra kvalitet (användaren 2026-12-26; hela ep 6 tog cirka 15 min). Mätt i molnmiljön per del om 25,6 s: cirka 5 s arbete utanför grafikdelen (STFT, omsampling, diskant, taldetektering), då grafikdelen står still, och modellen kör 32 s ljud på grund av överlapp. Åtgärder i ordning: (1) låt grafikdelen arbeta medan processorn förbereder och avslutar andra delar, ger identiskt ljud; (2) mindre dubbelarbete i skarvarna; (3) 16-bitars beräkning på grafikdelen, bara om ljudet går att visa vara lika. Inte aktuellt: mindre modell eller hoppa över delar av ljudet. |
 | F-037 | Medel | Öppen | Flytta sektioner (användaren 2026-12-26). Tidslinjen följer idag inspelningens egen tid och måste göras om till en lista av bitar i valfri ordning. Förslag: markera, Move, peka ut den nya platsen. Varje flytt ligger i listan Edits och kan läggas tillbaka för sig, utan att senare ändringar försvinner, även efter att projektet stängts (användarens fråga 2026-12-26). Klipp och justeringar inuti sektionen följer med. |
-| B-042 | Hög | Öppen | Ekot kommer tillbaka korta stunder i ep 6 (användaren 2026-12-26, exporterad fil, tider i filen: 0:48, 0:59, 1:39–1:40, 2:39 kvinnlig röst, 1:00 skratt, 2:34 manlig röst). Orsak: skyddet i steg 2 byter till ljudet utan AI-steget, med ekot kvar, 35 gånger på tre minuter, även i vanligt tal. Gränserna är inställda på de mindre ekiga avsnitten. Rättning: högre gränser i ekiga inspelningar, och där skyddet ändå behövs (skratt) dämpas ekot i ersättningsljudet. Ska inte kräva ny körning av steg 2. |
+| B-042 | Hög | Väntar på lyssning | Ekot kommer tillbaka korta stunder i ep 6 (användaren 2026-12-26, exporterad fil, tider i filen: 0:48, 0:59, 1:39–1:40, 2:39 kvinnlig röst, 1:00 skratt, 2:34 manlig röst). Orsak: skyddet i steg 2 byter till ljudet utan AI-steget, med ekot kvar, 35 gånger på tre minuter, även i vanligt tal. Gränserna är inställda på de mindre ekiga avsnitten. Rättning: högre gränser i ekiga inspelningar, och där skyddet ändå behövs (skratt) dämpas ekot i ersättningsljudet. Ska inte kräva ny körning av steg 2. |
 | F-041 | Medel | Öppen | Välj filnamn och plats när man trycker på Export, i stället för efteråt (användaren 2026-12-26). showSaveFilePicker i Chrome och Edge; i Brave är den troligen avstängd som standard. Saknas den sparas filen som idag. Avbruten dialog startar ingen export. |
 | F-040 | Medel | Öppen | Hitta hostningar (användaren 2026-12-26) och visa dem i To check, med val att klippa bort eller tysta. Provat med YAMNet (Google, Apache-2.0, 16 MB som ONNX eller 4 MB som TFLite, cirka 1 s per minut ljud): en tydlig träff i de sex utdragen (slutet av ep 5 ska ha hostningar enligt användaren, bra testmaterial), ep 4 vid 0:46 (0,68), övriga under 0,2. Ligger hostningen ovanpå tal kan den bara sänkas, inte tas bort rent. |
 | D-003 | Hög | Klar 2026-12-21 | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
