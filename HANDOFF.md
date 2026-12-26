@@ -24,7 +24,7 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 
 ## Nästa steg
 
-1. F-032 och B-029 (mindre eko när mickarna hör båda rösterna): version F vald, sedan bedömde användaren F och L som bäst och valde sedan NVIDIA RE-USE (N, O i docs/plan.md); klipp på ep 1, 3 och 5 väntar på lyssning (local/lyssna) för att avgöra om den ska gälla alla avsnitt. Sedan "Kör A". Recept i docs/plan.md. Originalutdragen (ep 1–6) och prototypen finns bara i sessionen 2026-12-25.
+1. F-032 och B-029 (NVIDIA RE-USE för alla avsnitt, med skrattskydd): körförslag väntar på "Kör A" och på användarens ja till att köra re-use-demo-koden i molnmiljön. Användaren har fått frågan om testsidan fungerar på Macen. Upplägg i docs/plan.md. Originalutdragen (ep 1–6) och prototypen finns bara i sessionen som startade 2026-12-25.
 3. F-025/B-026: användaren rapporterar antal per sort med Fewer och More för Episod 1; justera gränserna efter det.
 4. Användaren provar appen på sin Mac: tid för bearbetning, minne, sparad bearbetning.
 
@@ -48,7 +48,7 @@ Användarens beslut 2026-12-20:
 - Appen släpps under MIT-licens; delar från andra projekt behåller sina egna licenser (användarens beslut 2026-12-21).
 - Den tunga bearbetningen sparas i webbläsaren (cirka 1,4 GB per timme ljud) så att projekt öppnas direkt och avbruten bearbetning fortsätter; varje projekt kan frigöra sitt utrymme (användarens beslut 2026-12-22, F-020).
 - To check-listan (2026-12-22, F-025): inget tak och inget fast antal per sort. Alla ställen som är tydligt relevanta tas med, även om de är många; inget tas med bara för att fylla listan.
-- Ekot i inspelningar som ep 6 (2026-12-25, D-031): version F, den nya lilla ekomodellen. Generativa modeller som återskapar rösten (vibr) används inte, de låter robotaktiga.
+- Ekoborttagning (2026-12-26, F-032): NVIDIA RE-USE för alla avsnitt, alltid med skrattskydd. Generativa modeller som återskapar rösten (vibr) används inte, de låter robotaktiga.
 - Export ger bara studioljudet, aldrig originalet. Trycker man Export innan bearbetningen är klar väntar exporten och körs när den är klar (användarens beslut 2026-12-25, B-027).
 - Förval och projekt sparas i webbläsaren utan cookie-ruta, eftersom inget lämnar datorn (användarens beslut 2026-12-21).
 
