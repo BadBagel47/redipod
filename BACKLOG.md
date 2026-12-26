@@ -10,14 +10,17 @@ Prioriterat för: det som görs i varje avsnitt först.
 - **A** – stark modell, medel – Början, slut och tystnad i tidslinjen
   - F-034 – Knapparna Find start och Find end
   - F-035 – Tystnaden i slutet syns, hörs och dras i tidslinjen
-- **B** – stark modell, medel – Lägg in tystnad – bygger på A
-  - F-036 – Tystnad var som helst, som ett block vars längd går att dra
-- **C** – stark modell, hög – Flytta sektioner – bygger på B
+  - F-030 – Varning när mickarna inte verkar sitta på varsin person
+- **B** – stark modell, medel – Pauser och störningar – bygger på A
+  - F-036 – Lägg in tystnad var som helst
+  - F-038 – Korta långa pauser på en gång
+  - F-039 – Tysta ett ställe
+- **C** – stark modell, medel – Hitta hostningar – bygger på B
+  - F-040 – Hostningar i To check, med val att klippa bort eller tysta
+- **D** – stark modell, hög – Flytta sektioner – bygger på B
   - F-037 – Markera, välj Move och peka ut den nya platsen
-- **D** – stark modell, medel – Snabbare bearbetning med samma ljud
+- **E** – stark modell, medel – Snabbare bearbetning med samma ljud
   - F-033 – Grafikdelen får arbeta utan pauser, mindre dubbelarbete i skarvarna och 16-bitars beräkning om ljudet blir lika
-
-Agentens förslag: F-038 (korta långa pauser), F-039 (tysta ett ställe), F-030 (varning för mickplacering)
 
 ## Open
 
@@ -30,9 +33,10 @@ Agentens förslag: F-038 (korta långa pauser), F-039 (tysta ett ställe), F-030
 | F-035 | Hög | Öppen | Tystnaden i slutet syns och hörs i tidslinjen före export, med uttoningen (användaren 2026-12-26). Längden dras i tidslinjen och sparas med projektet; exporten använder samma. Längden räknas från där ljudet tystnar, så befintlig tystnad före slutpunkten räknas in och det läggs bara till det som fattas (användarens fråga 2026-12-26; idag läggs alltid hela längden till efter slutpunkten). |
 | F-036 | Medel | Öppen | Lägg in tystnad var som helst (användaren 2026-12-26). Ett block i tidslinjen vars längd går att dra. |
 | F-037 | Medel | Öppen, bygger på F-036 | Flytta sektioner (användaren 2026-12-26). Tidslinjen följer idag inspelningens egen tid och måste göras om till en lista av bitar i valfri ordning. Förslag: markera, Move, peka ut den nya platsen. Varje flytt ligger i listan Edits och kan läggas tillbaka för sig, utan att senare ändringar försvinner, även efter att projektet stängts (användarens fråga 2026-12-26). Klipp och justeringar inuti sektionen följer med. |
-| F-038 | Medel | Agentens förslag | Korta långa pauser: visa alla pauser över ett valt antal sekunder och korta dem på en gång, med Ångra. |
-| F-039 | Medel | Agentens förslag | Tysta ett ställe utan att ändra längden, för hostning och stötar. |
-| F-030 | Medel | Agentens förslag | Varna när en inspelning öppnas om mickarna inte verkar sitta på varsin person, så att det kan rättas till nästa gång. |
+| F-038 | Medel | Öppen (godkänt av användaren 2026-12-26) | Korta långa pauser: visa alla pauser över ett valt antal sekunder och korta dem på en gång, med Ångra. |
+| F-039 | Medel | Öppen (godkänt av användaren 2026-12-26) | Tysta ett ställe utan att ändra längden, för hostning och stötar. |
+| F-040 | Medel | Öppen, bygger på F-039 | Hitta hostningar (användaren 2026-12-26) och visa dem i To check, med val att klippa bort eller tysta. Provat med YAMNet (Google, Apache-2.0, 16 MB som ONNX eller 4 MB som TFLite, cirka 1 s per minut ljud): en tydlig träff i de sex utdragen, ep 4 vid 0:46 (0,68), övriga under 0,2. Ligger hostningen ovanpå tal kan den bara sänkas, inte tas bort rent. |
+| F-030 | Medel | Öppen (godkänt av användaren 2026-12-26) | Varna när en inspelning öppnas om mickarna inte verkar sitta på varsin person, så att det kan rättas till nästa gång. |
 | D-003 | Hög | Klar 2026-12-21 | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
 
 ## Parkerat
