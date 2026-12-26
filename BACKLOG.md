@@ -10,6 +10,11 @@ Prioriterat för: ljudet först, sedan tiden.
 - **A** – stark modell, medel – Snabbare bearbetning med samma ljud
   - F-033 – Grafikdelen får arbeta utan pauser, mindre dubbelarbete i skarvarna och 16-bitars beräkning om ljudet blir lika
 
+- **B** – standardmodell, medel – Klipp början automatiskt – väntar på svar
+  - F-034 – Hitta tystnaden efter snacket i början och sätt starten där
+  - Fråga: Stämmer starttiderna i F-034?
+  - Fråga: Klippa direkt med Ångra, eller bara föreslå? Rekommendation: direkt när pausen är tydlig, annars föreslå
+
 Agentens förslag: F-030 (varning för mickplacering)
 
 ## Open
@@ -19,6 +24,7 @@ Agentens förslag: F-030 (varning för mickplacering)
 | D-001 | Hög | Pågår 2026-12-20, claude/sound-test | Välj metoder för eko, läckage och nivåer. Kontrollera licens för både kod och modellvikter (gratis, kommersiellt bruk, får spridas vidare). Bygg ett testflöde och prova det på fritt licensierat tal. |
 | D-002 | Hög | Pågår 2026-12-20, väntar på lyssning | Ljudtest på riktigt material enligt docs/plan.md. |
 | F-033 | Medel | Öppen | Snabba upp steg 2 (NVIDIA-modellen) utan att offra kvalitet (användaren 2026-12-26; hela ep 6 tog cirka 15 min). Mätt i molnmiljön per del om 25,6 s: cirka 5 s arbete utanför grafikdelen (STFT, omsampling, diskant, taldetektering), då grafikdelen står still, och modellen kör 32 s ljud på grund av överlapp. Åtgärder i ordning: (1) låt grafikdelen arbeta medan processorn förbereder och avslutar andra delar, ger identiskt ljud; (2) mindre dubbelarbete i skarvarna; (3) 16-bitars beräkning på grafikdelen, bara om ljudet går att visa vara lika. Inte aktuellt: mindre modell eller hoppa över delar av ljudet. |
+| F-034 | Medel | Öppen, väntar på svar | Klipp början automatiskt. Användaren 2026-12-26: oftast är det lite snack i början som inte ska vara med, följt av tystnad, och sedan börjar podden i sig. Mätt på utdragen (tid i utdraget): längsta pausen i början slutar vid 0:12 i ep 6 (4,6 s lång), 0:09 i ep 5 (2,7 s), 0:23 i ep 4 (3,8 s), 0:28 i ep 3 (1,9 s), 0:30 i ep 2 (1,9 s). Ep 1 har två lika långa, 0:22 och 0:30 (2,0 s). Senare i utdragen finns ingen paus över 1,4 s. Förslag: sätt starten strax efter pausen när den är tydlig, med Ångra, och föreslå bara när flera är lika långa. Användaren bekräftar tiderna först. |
 | F-030 | Medel | Agentens förslag | Varna när en inspelning öppnas om mickarna inte verkar sitta på varsin person, så att det kan rättas till nästa gång. |
 | D-003 | Hög | Klar 2026-12-21 | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
 
