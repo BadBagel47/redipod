@@ -25,7 +25,7 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 
 ## Nästa steg
 
-1. F-032: användaren provar hela Episod 6 på sin Mac (tid för steg 2, minne, ljud, ställen där båda pratar samtidigt). Sedan beslut om valet Previous ska tas bort.
+1. F-032: hela Episod 6 gick igenom på användarens Mac på cirka 15 min (2026-12-26). Väntar på omdöme om ljudet, särskilt skratt och ställen där båda pratar samtidigt. Sedan beslut om valet Previous ska tas bort.
 3. F-025/B-026: användaren rapporterar antal per sort med Fewer och More för Episod 1; justera gränserna efter det.
 4. Användaren provar appen på sin Mac: tid för bearbetning, minne, sparad bearbetning.
 
