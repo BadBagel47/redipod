@@ -269,3 +269,10 @@ Provat på 18 s ur ep 6 (34–52 s i utdraget), genom appens mix med 10 % zs kva
 - Användaren hör ingen skillnad mellan dagens version, rättad och mjukare. Kontrollerat: filerna skiljer sig, men bara korta stunder (avvikelse −9 till −13 dB, 5–25 % av ramarna över 3 dB på de utpekade ställena). Skyddet förklarar alltså bara en liten del av det eko som hörs. Resten finns kvar i modellens egen utgång. Rättningen är inte värd att bygga in för ljudets skull.
 - Rättelse samma dag: användaren tycker att flera av de kommenterade ställena blev bättre i den rättade filen (episod-6-test-rattad). Att ingen skillnad hördes gällde de korta jämförelserna mellan varianterna. Rättningen är alltså värd att bygga in.
 - F-033 på användarens Mac (2026-12-26): appen visade 11 % och cirka 8 min kvar i steg 2, alltså uppskattningsvis 9 min i stället för 15. Avsnittets längd och slutlig tid är inte bekräftade.
+
+### Metallisk klang (B-046), 2026-12-26
+
+- Användaren: det processade känns mer metalliskt än det oprocessade. Avsnitt inte angivet.
+- Mätt i starkt tal, modellens utgång mot mixen den fick: fasavvikelse 18° i ep 6 mot 2–3° i ep 1, 3 och 5; hopp i dämpningen mellan närliggande frekvenser 5,8 dB mot cirka 2,6; mellan rutor i tid 6,2 mot cirka 2,8.
+- Prototyp Naturlig: dämpning per ruta = |modell| / |mix|, begränsad till −14 till +2 dB, utjämnad (1,2 frekvensband, 0,8 rutor, STFT 2048/512), lagd på mixen med mixens fas. Ep 6: fas 1°, hopp 1,9 och 2,2 dB. Fall efter ord på 100 ms i 1–4 kHz −22,4 dB mot −24,4 för modellen och −17,3 för mixen, alltså det mesta av ekodämpningen kvar.
+- Mellan: hälften modell, hälften Naturlig. Klipp: metalliskt.mp3. Väntar på lyssning.

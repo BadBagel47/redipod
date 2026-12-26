@@ -156,8 +156,9 @@
         <span class="small muted num" id="checkLeft"></span>
       </div>
       <div class="proc" id="procBox" aria-live="polite">
-        <div class="proc-head"><b id="procTitle">Preparing studio sound</b><span class="small muted num" id="procLeft"></span></div>
+        <b class="proc-title" id="procTitle">Preparing studio sound</b>
         <div class="bar" role="progressbar" aria-label="Studio sound progress" aria-valuemin="0" aria-valuemax="100" id="procBar"><div class="bar-fill" id="procFill"></div></div>
+        <div class="proc-line small muted num" id="procLine"><span id="procStep"></span><span id="procLeft"></span></div>
         <p class="small muted" id="procNote">Runs on this computer. You can listen and cut in the meantime.</p>
         <button class="btn btn-small" id="procRetry" type="button" hidden>Try again</button>
       </div>

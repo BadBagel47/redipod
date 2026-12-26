@@ -296,7 +296,10 @@ input[type="range"]:disabled { cursor: default; opacity: .5; }
 
 /* Studio sound progress and checklist */
 .proc { display: grid; gap: 8px; }
-.proc-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.proc-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Always one line high, so nothing moves when the time changes */
+.proc-line { display: flex; justify-content: space-between; gap: 12px; min-height: 1.5em; white-space: nowrap; }
+.proc-line[hidden] { display: none; }
 .proc.done .bar { display: none; }
 .kinds { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
 .kinds span { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--muted); }

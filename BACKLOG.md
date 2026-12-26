@@ -5,10 +5,7 @@ Bakgrund och ljudkrav: [docs/plan.md](docs/plan.md)
 
 ## Proposed runs
 
-Prioriterat för: det som syns.
-
-- **A** – standardmodell, medel – Lugnare förloppsruta
-  - B-045 – Rubrik, stapel och en rad med steg och tid under, som inte hoppar
+Inga grupper just nu. B-046 (metalliskt) väntar på lyssning.
 
 Agentens förslag: F-043 (fungera bra för fler inspelningar)
 
@@ -19,7 +16,7 @@ Agentens förslag: F-043 (fungera bra för fler inspelningar)
 | D-001 | Hög | Pågår 2026-12-20, claude/sound-test | Välj metoder för eko, läckage och nivåer. Kontrollera licens för både kod och modellvikter (gratis, kommersiellt bruk, får spridas vidare). Bygg ett testflöde och prova det på fritt licensierat tal. |
 | D-002 | Hög | Pågår 2026-12-20, väntar på lyssning | Ljudtest på riktigt material enligt docs/plan.md. |
 | B-044 | Medel | Öppen, väntar på svar | Spardialogen kommer inte direkt när användaren trycker på Export (2026-12-26, F-041). Trolig orsak: webbläsaren saknar showSaveFilePicker (Brave har den avstängd som standard; Safari och Firefox saknar den). Webbläsaren inte bekräftad. Kontrollera även att det inte är en gammal sparad version av sidan. |
-| B-045 | Medel | Öppen | Förloppsrutan i To check hoppar (användaren 2026-12-26, skärmbild): rubriken "Preparing studio sound, step 2 of 2" delar rad med tiden till höger och bryts på tre rader, och radbrytningen ändras när tiden ändras. Snygga upp layouten: rubriken ensam på en rad, steg till vänster och procent och tid till höger under stapeln, med plats som inte ändras. |
+| B-046 | Hög | Öppen | Det processade ljudet känns mer metalliskt än det oprocessade, som är naturligare men har eko (användaren 2026-12-26). Modellen ändrar fas och styrka i ojämna steg, mycket mer i ep 6 än i ep 1–5. Prototyp Naturlig: bara modellens dämpning, utjämnad, på mixens egen fas. Väntar på lyssning. Kan räknas på det sparade resultatet. |
 | F-043 | Medel | Agentens förslag | Gör ljudkedjan mindre beroende av användarens egna avsnitt (fråga från användaren 2026-12-26). Fasta värden som är inställda på ep 1–2: tonkurvan per röst (EQ i mix.js) och mickarnas nivåskillnad (BIAS 1,5 dB). Gränserna för skydden i steg 2 är inställda på utdrag ur ep 1, 3, 5 och 6. Åtgärd: mät tonkurva och mickskillnad i varje inspelning, och prova hela kedjan på fritt licensierade inspelningar med andra röster, rum, mickar och antal personer. Ep 2 och 4 kan användas som kontroll, de har inte använts för inställningarna i steg 2. |
 | D-003 | Hög | Klar 2026-12-21 | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
 
@@ -34,6 +31,7 @@ Agentens förslag: F-043 (fungera bra för fler inspelningar)
 
 ## Done
 
+- 2026-12-26: B-045 klar. Förloppsrutan har rubriken på egen rad och steg och tid på en rad under stapeln, med samma höjd hela tiden.
 - 2026-12-26: F-037 klar. Markera, tryck Move och klicka där delen ska in (eller At the playhead). Varje flytt ligger i Edits och på tidslinjen med Put back, och kan läggas tillbaka för sig utan att senare ändringar försvinner. Klipp, tystnad och justeringar följer inspelningens tid. Piltangenterna hoppar nu i det färdiga avsnittets tid, även över klipp.
 - 2026-12-26: B-042 klar. I ekiga inspelningar lägger skyddet tillbaka ljud svagare och med ekot dämpat, och starka ljud som modellen släpper igenom dämpas också (varianten Mjukare). Räknas på det sparade resultatet, så steg 2 behöver inte köras om. Samma ljud som lyssningsfilen (avvikelse −73 dB). Samtal i ep 1, 3 och 5 oförändrade.
 - 2026-12-26: F-033 klar så långt det går att kontrollera här. Grafikdelen arbetar medan andra delar förbereds och avslutas, och överlappen är mindre (cirka 9 % mindre att räkna). Samma ljud som förut på provbiten. 16-bitars räkning på grafikdelen är inte gjord: den går inte att kontrollera i molnmiljön. Tiden på användarens Mac är inte mätt; `redipod.snd.n.timing` visar hur länge grafikdelen arbetat och väntat.

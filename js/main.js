@@ -506,10 +506,11 @@ function renderProc() {
   box.hidden = p.state === 'done';
   $('checkBody').hidden = p.state !== 'done';
   $('procRetry').hidden = p.state !== 'error';
-  $('procBar').hidden = p.state === 'error';
+  $('procBar').hidden = $('procLine').hidden = p.state === 'error';
   if (p.state === 'running') {
     const pc = Math.round(p.frac * 100);
-    $('procTitle').textContent = (p.loading ? 'Loading saved studio sound' : 'Preparing studio sound') + (p.steps > 1 ? `, step ${p.step} of ${p.steps}` : '');
+    $('procTitle').textContent = p.loading ? 'Loading saved studio sound' : 'Preparing studio sound';
+    $('procStep').textContent = p.steps > 1 ? nb(`Step ${p.step} of ${p.steps}`) : '';
     $('procFill').style.width = Math.max(2, pc) + '%';
     $('procBar').setAttribute('aria-valuenow', pc);
     $('procLeft').textContent = p.left == null ? nb(`${pc} %`) : nb(`${pc} % · ${timeLeft(p.left)}`);
