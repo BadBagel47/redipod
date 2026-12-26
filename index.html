@@ -126,10 +126,15 @@
           <span class="slider-help">Unprocessed sound mixed in underneath</span>
         </label>
       </div>
+      <p class="hint" id="micNote" hidden>Both mics hear both voices about equally in this recording, so they are lined up and mixed as one.</p>
       <div class="advanced-row">
         <button class="btn btn-small btn-quiet" id="advancedBtn" type="button" aria-expanded="false" aria-controls="advanced">Advanced</button>
         <div class="advanced" id="advanced" hidden>
           <label class="check"><input type="checkbox" id="musicCheck"><span><b>Protect music</b><small>Leaves long stretches without speech untouched, for intros and music beds. Not tested on real music yet.</small></span></label>
+          <div class="method"><b id="methodLabel">Echo reduction method</b>
+            <div class="segmented" role="group" aria-labelledby="methodLabel" aria-describedby="methodHelp">
+              <button type="button" id="methodNew" aria-pressed="true">New</button><button type="button" id="methodPrevious" aria-pressed="false">Previous</button>
+            </div><small id="methodHelp"></small></div>
           <button class="btn btn-small" id="resetSoundBtn" type="button">Reset sound settings</button>
         </div>
       </div>

@@ -150,6 +150,40 @@ export async function saveChunk(id, k, rec) {
   });
 }
 
+// F-032: the echo model's result, saved next to the first step. procmeta.echo = { version, have: [], total }
+const echoKey = (id, k) => `${id}:echo:${k}`;
+
+export async function startEcho(id, info) {
+  let out = null;
+  await tx(['proc', 'procmeta'], 'readwrite', async (t) => {
+    const meta = await req(t.objectStore('procmeta').get(id));
+    if (!meta) return;
+    if (meta.echo?.version !== info.version || meta.echo.total !== info.total) {
+      t.objectStore('proc').delete(IDBKeyRange.bound(`${id}:echo:`, `${id}:echo:\uffff`));
+      if (meta.echo) meta.bytes -= meta.echo.bytes || 0;
+      meta.echo = { ...info, have: [], bytes: 0 };
+      t.objectStore('procmeta').put(meta);
+    }
+    out = meta.echo;
+  });
+  return out;
+}
+
+export async function loadEcho(id, k) {
+  return (await tx(['proc'], 'readonly', async (t, set) => set(await req(t.objectStore('proc').get(echoKey(id, k)))))) || null;
+}
+
+export async function saveEcho(id, k, rec) {
+  const bytes = Object.values(rec).reduce((s, v) => s + v.byteLength, 0);
+  await tx(['proc', 'procmeta'], 'readwrite', async (t) => {
+    const meta = await req(t.objectStore('procmeta').get(id));
+    if (!meta?.echo) return;   // removed meanwhile
+    t.objectStore('proc').put(rec, echoKey(id, k));
+    if (!meta.echo.have.includes(k)) { meta.echo.have.push(k); meta.echo.bytes += bytes; meta.bytes += bytes; }
+    t.objectStore('procmeta').put(meta);
+  });
+}
+
 export async function clearProc(id) {
   await tx(['proc', 'procmeta'], 'readwrite', (t) => { t.objectStore('proc').delete(chunkRange(id)); t.objectStore('procmeta').delete(id); });
 }

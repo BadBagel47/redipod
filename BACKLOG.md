@@ -5,14 +5,7 @@ Bakgrund och ljudkrav: [docs/plan.md](docs/plan.md)
 
 ## Proposed runs
 
-Prioriterat för: mindre eko i alla avsnitt.
-
-- **A** – stark modell, hög – Ny ekoborttagning för alla avsnitt
-  - F-032 – NVIDIA-modellen ersätter dagens AI-steg, med skrattskydd, förlopp och dagens metod som reserv
-  - I F-032 ingår dagens skydd (skratt, s-ljud, svagt tal, musik) och, som agentens förslag till användaren 2026-12-26, två nya: svagt tal som modellen tar bort läggs tillbaka, och samma sak när båda pratar samtidigt
-  - B-029 – Rätt mickblandning och nivåer när mickarna hör båda rösterna, som i Episod 6
-  - Fråga: Ska dagens metod finnas kvar som ett val under Advanced? Rekommendation: ja, tills användaren har exporterat ett helt avsnitt med den nya.
-  - Kräver användarens ja till att köra koden från re-use-demo (GitHub) i agentens molnmiljö; miljön stoppade det 2026-12-26.
+Inga grupper just nu. Användaren provar F-032 på sin Mac.
 
 Agentens förslag: F-030 (varning för mickplacering)
 
@@ -22,8 +15,6 @@ Agentens förslag: F-030 (varning för mickplacering)
 |---|---|---|---|
 | D-001 | Hög | Pågår 2026-12-20, claude/sound-test | Välj metoder för eko, läckage och nivåer. Kontrollera licens för både kod och modellvikter (gratis, kommersiellt bruk, får spridas vidare). Bygg ett testflöde och prova det på fritt licensierat tal. |
 | D-002 | Hög | Pågår 2026-12-20, väntar på lyssning | Ljudtest på riktigt material enligt docs/plan.md. |
-| B-029 | Hög | Pågår 2026-12-26, claude/clever-galileo-9fbtze | När mickarna hör båda rösterna nästan lika starkt (ep 6) blandas båda in 77 % av taltiden (5–23 % i ep 1–5), och röst 2 känns inte igen så nivåerna blir fel (mic 1 får cirka 7 dB mer). Åtgärd: känn igen sådana inspelningar automatiskt, linjera kanalerna per röst innan de läggs ihop och jämna nivån på den sammanlagda signalen. Användaren hörde ingen tydlig skillnad på ekot med linjering (D, E), så åtgärden löser inte ekot, men F-032 behöver den. Ep 1–5 ska låta oförändrat. |
-| F-032 | Hög | Pågår 2026-12-26, claude/clever-galileo-9fbtze | Byt appens AI-steg till NVIDIA RE-USE för alla avsnitt, alltid med skrattskydd (användarens beslut 2026-12-26: mindre eko, rösterna låter naturliga, skyddet är nödvändigt). Körs på grafikdelen i webbläsaren (WebGPU). Saknas stöd används dagens metod. Upplägg och recept: docs/plan.md. |
 | F-030 | Medel | Agentens förslag | Varna när en inspelning öppnas om mickarna inte verkar sitta på varsin person, så att det kan rättas till nästa gång. |
 | D-003 | Hög | Klar 2026-12-21 | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
 
@@ -38,6 +29,8 @@ Agentens förslag: F-030 (varning för mickplacering)
 
 ## Done
 
+- 2026-12-26: F-032 klar i appen, inte provad på användarens Mac. NVIDIA RE-USE tar bort ekot i ett andra steg på datorns grafikdel, för alla avsnitt. Skydd för skratt, för den ena rösten när båda pratar samtidigt och för tal som annars försvinner. Advanced har Echo reduction method: New eller Previous (dagens metod, oförändrad). Previous används också om datorn inte klarar modellen. Valet Previous kan tas bort när användaren är nöjd med ett helt avsnitt; reserven bör vara kvar.
+- 2026-12-26: B-029 klar. Inspelningar där mickarna hör båda rösterna känns igen, kanalerna linjeras och båda rösterna får egen nivå. En rad under reglagen säger när det används.
 - 2026-12-25: D-031 klar (utredning). Version F vald: ny liten ekomodell på linjerade kanaler. Användaren: F och G mycket bättre än allt tidigare i ep 6, G stryper rösterna, F, I och J låter nästan lika. Vibr förkastad (robotaktig, hackig). Byggs in i F-032.
 - 2026-12-25: B-027 klar. Exporten ger bara studioljudet. Trycker man Export innan bearbetningen är klar väntar exporten i exportrutan med förlopp och tid kvar, och kan avbrytas med Cancel, krysset eller Esc. Har bearbetningen stannat startas den om; misslyckas den exporteras inget och det sägs i rutan. Testat i tests/smoke.py.
 - 2026-12-25: D-028 klar (utredning). Ep 6 låter ekigare än ep 1 för att inspelningen har mer rumseko: båda mickarna hör båda rösterna nästan lika starkt. Reglagen var lika och båda avsnitten exporterade med studioljud. Användaren lyssnade på två omgångar: rösterna låter inte robotlika, A, D och E är väldigt lika, bättre än utan ekoreducering men betydligt sämre än ep 1. Hur ep 6 spelades in går troligen inte att få reda på. Mätning: docs/plan.md. Fortsätter i D-031 och B-029.

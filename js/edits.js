@@ -37,6 +37,7 @@ export class Edits {
     s.sound.echo = Math.max(0, Math.min(100, s.sound.echo));
     s.sound.balance = Math.max(-6, Math.min(6, s.sound.balance));
     s.sound.keep = Math.max(0, Math.min(50, s.sound.keep));
+    s.sound.method = s.sound.method === 'previous' ? 'previous' : 'new';
     s.adj = s.adj
       .map((r) => ({ ...r, a: Math.max(0, r.a), b: Math.min(d, r.b) }))
       .filter((r) => r.b - r.a >= 0.2)

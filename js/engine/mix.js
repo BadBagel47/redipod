@@ -17,7 +17,9 @@ const EQ = [
 ];
 const SHELF = [0.7406870815590357, -0.6566457785364008, 0.2647862405067966, -1.0690471597336202, 0.4178747032630515];
 
-export const DEFAULTS = { echo: 100, balance: 0, keep: 0, music: false };
+export const DEFAULTS = { echo: 100, balance: 0, keep: 0, music: false, method: 'new' };
+/** What the echo model hears: the levelled mix with gentle echo reduction and no AI step. */
+export const MODEL_INPUT = { ...DEFAULTS, echo: 50, method: 'previous' };
 
 /**
  * Per-speaker slow gain curves (dB, 50 ms grid) from the whole recording, as in the prototype:
@@ -98,27 +100,59 @@ export function renderOriginalStereo(snd, a, b) {
  * mode 'original' gives the plain mono mix of the recording instead.
  */
 export function renderRange(snd, a, b, st = DEFAULTS, regions = [], mode = 'processed') {
-  const T = snd.length;
-  a = Math.max(0, a); b = Math.min(T, b);
+  a = Math.max(0, a); b = Math.min(snd.length, b);
   if (b <= a) return new Float32Array(0);
-  if (mode === 'original' || !snd.ready) {
+  if (mode === 'original' || !snd.grids) {
     const out = new Float32Array(b - a), [x0, x1] = snd.x, s = snd.scale.x * 0.5;
     for (let i = a; i < b; i++) out[i - a] = (x0[i] + x1[i]) * s;
     return out;
   }
+  const g = snd.grids, t0 = snd.t0 || 0;
+  /** Echo reduction and share of the original at time t, 0-1. */
+  const control = (t) => ({
+    e: clip(st.echo / 100 + localAt(regions, t, 'echo') / 100, 0, 1) * (1 - (st.music && g.music ? gridAt(g.music, t, 0.01) : 0)),
+    k: clip(st.keep / 100 + localAt(regions, t, 'orig') / 100, 0, 1),
+  });
+  if (st.method === 'previous' || !snd.n) return renderMix(snd, a, b, st, regions, control);
+  // F-032: from 50 to 100 % the echo model's sound fades in over the ordinary mix. The mix stays where the
+  // protection says so (laughter, two people at once, lost speech), for music and for "keep original".
+  const nb = Math.ceil((b - a) / B) + 1, W = new Float32Array(nb), NG = new Float32Array(nb);
+  let rest = 0;
+  const model = (t) => { const c = control(t); return { ...c, w: (1 - c.k) * clip((c.e - 0.5) / 0.5, 0, 1) * (1 - gridAt(snd.n.guard, t, 0.01)) }; };
+  for (let j = 0; j < nb; j++) {
+    const t = (a + j * B) / SR + t0, c = model(t), one = clip((gridAt(g.dn, t, 0.05) + 3) / 6, 0, 1);
+    W[j] = c.w; rest = Math.max(rest, 1 - c.w);
+    NG[j] = c.w * snd.n.gain * Math.pow(10, (st.balance / 2 * (2 * one - 1) + localAt(regions, t, 'level')) / 20);
+  }
+  const out = rest > 1e-3
+    ? renderMix(snd, a, b, st, regions, (t) => { const c = model(t); return { e: Math.min(c.e, 0.5), k: c.w < 0.999 ? Math.min(1, c.k / (1 - c.w)) : 0 }; })
+    : new Float32Array(b - a);
+  const n = snd.n.data, sn = snd.n.scale;
+  for (let i = 0; i < out.length; i++) {
+    const p = i / B, j = Math.floor(p), f = p - j, w = W[j] + (W[j + 1] - W[j]) * f;
+    out[i] = out[i] * (1 - w) + n[a + i] * sn * (NG[j] + (NG[j + 1] - NG[j]) * f);
+  }
+  return out;
+}
+
+/** The mix of the two mics with levels, EQ, compression and dry pauses. control(t) gives { e, k }. */
+function renderMix(snd, a, b, st, regions, control) {
+  const T = snd.length;
   const pre = Math.round(1.2 * SR);
   const A = Math.max(0, a - pre), Bn = Math.min(T, b + pre), n = Bn - A, nb = Math.ceil(n / B);
   const g = snd.grids, t0 = snd.t0 || 0;
   // Controls per 1 ms block
   const E = new Float32Array(nb), Kp = new Float32Array(nb), M = new Float32Array(nb), KEEP = new Float32Array(nb), V = new Float32Array(nb);
   const GA = [new Float32Array(nb), new Float32Array(nb)], AL = new Float32Array(nb), D1 = new Float32Array(nb), D2 = new Float32Array(nb);
-  const align = st.align === true && g.lag;   // off by default until a listening test says otherwise
+  const shared = g.shared;                     // B-029: both mics hear both voices
+  const align = !shared && st.align === true && g.lag;   // off by default until a listening test says otherwise
+  if (shared) { D1.fill(shared.d1); D2.fill(shared.d2); }
   const bal = [st.balance / 2, -st.balance / 2];
   for (let j = 0; j < nb; j++) {
     const t = (A + j * B + B / 2) / SR + t0;
     const mu = st.music && g.music ? gridAt(g.music, t, 0.01) : 0;
-    E[j] = clip(st.echo / 100 + localAt(regions, t, 'echo') / 100, 0, 1) * (1 - mu);
-    Kp[j] = clip(st.keep / 100 + localAt(regions, t, 'orig') / 100, 0, 1);
+    const ctl = control(t);
+    E[j] = ctl.e; Kp[j] = ctl.k;
     const m = gridAt(g.m, t, 0.01), lv = localAt(regions, t, 'level');
     M[j] = m; KEEP[j] = Math.max(gridAt(g.keep, t, 0.01), mu);
     V[j] = gridAt(g.vad, t, 0.032);
@@ -127,6 +161,10 @@ export function renderRange(snd, a, b, st = DEFAULTS, regions = [], mode = 'proc
     if (align) {
       if (g.lag.L1) D1[j] = gridAt(g.lag.L1, t, 0.5);
       if (g.lag.L2) D2[j] = gridAt(g.lag.L2, t, 0.5);
+    }
+    if (shared) {
+      GA[0][j] = GA[1][j] = 0.5 * Math.pow(10, (gridAt(g.G[0], t, 0.05) + bal[0] * AL[j] + bal[1] * (1 - AL[j]) + lv) / 20);
+      continue;
     }
     for (let c = 0; c < 2; c++) {
       let gw = Math.max(Math.sqrt(c === 0 ? share : 1 - share), 0.12);
@@ -145,7 +183,7 @@ export function renderRange(snd, a, b, st = DEFAULTS, regions = [], mode = 'proc
       y[i] = (1 - k) * v + k * xv;
     }
     biquadRun(HP75, y, [0, 0, 0, 0]);
-    for (const q of EQ[c]) biquadRun(q, y, [0, 0, 0, 0]);
+    for (const q of EQ[shared ? 0 : c]) biquadRun(q, y, [0, 0, 0, 0]);
     const ga = GA[c], gi = GI[c];
     for (let i = 0; i < n; i++) {
       const p = i / B - 0.5, j = Math.max(0, Math.min(nb - 2, Math.floor(p))), f = clip(p - j, 0, 1);

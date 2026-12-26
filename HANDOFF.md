@@ -11,6 +11,7 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 
 ## Nuläge
 
+- 2026-12-26: Ny ekoborttagning (NVIDIA RE-USE, WebGPU) som steg 2 för alla avsnitt, med skydd, och rätt mickblandning när mickarna hör båda rösterna (F-032, B-029). Testas i smoke.py med en ersättare för grafikdelen; med `?gpu=any` körs den riktiga modellen i mjukvara (cirka 5 min per 2 s ljud).
 - 2026-12-25: Export ger bara studioljudet och väntar på bearbetningen om den inte är klar (B-027).
 - 2026-12-22: To check-listan har inget tak längre och ett val Fewer/More (F-025).
 - 2026-12-22: Bearbetningen sparas med projektet och fortsätter där den slutade (F-020). MP3-exporten landar på målnivån (B-021). Förvalskorten rättade (B-019).
@@ -24,7 +25,7 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 
 ## Nästa steg
 
-1. F-032 och B-029 (NVIDIA RE-USE för alla avsnitt, med skrattskydd): körförslag väntar på "Kör A" och på användarens ja till att köra re-use-demo-koden i molnmiljön. Användaren har fått frågan om testsidan fungerar på Macen. Upplägg i docs/plan.md. Originalutdragen (ep 1–6) och prototypen finns bara i sessionen som startade 2026-12-25.
+1. F-032: användaren provar hela Episod 6 på sin Mac (tid för steg 2, minne, ljud, ställen där båda pratar samtidigt). Sedan beslut om valet Previous ska tas bort.
 3. F-025/B-026: användaren rapporterar antal per sort med Fewer och More för Episod 1; justera gränserna efter det.
 4. Användaren provar appen på sin Mac: tid för bearbetning, minne, sparad bearbetning.
 

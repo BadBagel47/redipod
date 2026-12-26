@@ -47,9 +47,12 @@ Cmd + arrows are left to the browser, where they mean back and forward.
 3. **Protection.** Where the model would remove much of a loud sound (usually laughter), the gentler version is kept instead. S and f sounds are protected from losing their treble.
 4. **Gentle late-echo suppression**, never below a floor.
 5. **Mixing.** Speech detection (Silero VAD) and the level of each mic decide who is speaking; each voice gets a slow gain curve from the whole episode, and the active mic is favoured to reduce the other mic's spill. Then EQ per voice, light compression, a dip in the pauses between words and softer treble.
-6. **Export** measures loudness (ITU-R BS.1770) and limits peaks at −1 dBFS.
+6. **NVIDIA RE-USE** removes the rest of the room. It hears the mix from step 5 made without DeepFilterNet3, and runs on the graphics chip through WebGPU. The mix is kept instead where the model would remove laughter, one of two people talking at once, or speech. Computers without WebGPU use steps 1–5 only, and Advanced has both methods.
+7. **Export** measures loudness (ITU-R BS.1770) and limits peaks at −1 dBFS.
 
-Steps 1–4 run once in background workers. Step 5 runs while you listen, so the controls act at once.
+Steps 1–4 and 6 run once, in the background. Step 5 runs while you listen, so the controls act at once.
+
+If both mics hear both voices about equally, as with a phone's own two mics, step 5 lines the channels up in time and mixes them as one.
 
 ## Development
 
@@ -71,5 +74,7 @@ Everything is free to use, including commercially, and may be redistributed. Det
 | [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) 1.31.1, runs the models | MIT |
 | [DeepFilterNet3](https://github.com/Rikorose/DeepFilterNet) models | MIT or Apache-2.0 |
 | [Silero VAD](https://github.com/snakers4/silero-vad) model | MIT |
+| [NVIDIA NemotronLabs RE-USE](https://huggingface.co/nvidia/NVIDIA-NemotronLabs-RE-USE) model | OpenMDW-1.1 |
+| [re-use-demo](https://github.com/geronimi73/re-use-demo), runs RE-USE on WebGPU | MIT |
 
 The dereverberation follows [nara_wpe](https://github.com/fgnt/nara_wpe) (MIT), written anew in JavaScript.

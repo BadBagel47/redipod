@@ -248,3 +248,13 @@ Provat på 18 s ur ep 6 (34–52 s i utdraget), genom appens mix med 10 % zs kva
 - Skrattskyddet i klippen: där modellen sänker mer än 2 dB utöver medianen (full effekt vid 5 dB) och ljudet ligger över 65:e percentilen (full effekt 4 dB över) läggs mixen tillbaka, utvidgat 0,3 s och utjämnat 80 ms.
 - Eftersom modellen körs på en färdig mix måste Voice balance läggas på efteråt, som nivå efter vem som talar. Lokala justeringar och Keep original görs mot zs och originalet som idag.
 - Innan det publiceras: kontrollera att webbläsarversionen ger samma ljud som LiteRT-klippen, och mät tid och minne på användarens Mac.
+
+### Inbyggt i appen (F-032, B-029), 2026-12-26
+
+- **Steg 1** är som förut och ger samma ljud bit för bit med metoden Previous (kontrollerat på ep 1). **Steg 2** (`js/engine/echo.js`, `echo-worker.js`) kör RE-USE på mixen utan DeepFilterNet (Echo 50 %), i delar om 25,6 s, och sparas med projektet. Sparade projekt från tidigare behöver bara steg 2. DeepFilterNets ljud används aldrig som indata till RE-USE.
+- **Motorn** (vendor/reuse) mot LiteRT-versionen som klippen gjordes med: korrelation 0,99995, avvikelse −40 dB på 2 s.
+- **Skydd** (`js/engine/echo-dsp.js`, guard): (1) starkt ljud som försvinner, skratt, (2) hål i spektrum när modellen tar bort den ena av två röster, (3) tal som taldetekteringen hör före men inte efter, minst 0,2 s. Där används mixen i stället, mjukt övertonat.
+- **Tal i mun på varandra** (två soloröster ur ep 1 respektive 5 lagda på varandra): modellen sänker den ena rösten med 10–19 dB. Hålmåttet ligger under 2,7 dB i vanligt samtal i ep 1, 3 och 5 och mest över 3,4 vid överlapp. Skyddet täckte 86–88 % av tiden vid överlapp, 30 % av skrattklippet och 0 % av vanligt samtal. I ep 6 följer gränsen inspelningens eko, och skyddet täcker 4 % av tiden. Där är det svårare att skilja överlapp från eko, så överlappande tal kan missas.
+- **Mickar som hör båda rösterna** (`js/engine/shared.js`): andel tal där mickarna skiljer mindre än 3 dB är 0,06–0,24 i ep 1–5 och 0,76 i ep 6, gräns 0,45. Fördröjningarna hittas automatiskt (26,5 och 3,4 samplingar i ep 6). Röst 2 känns nu igen (24 % av talet).
+- **Reserv:** utan WebGPU, med en mjukvaruemulerad grafikdel eller om modellen stannar används Previous.
+- Inte provat: hastighet, minne och hela avsnitt på en riktig grafikdel.

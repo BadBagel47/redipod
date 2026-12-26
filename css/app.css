@@ -281,6 +281,9 @@ input[type="range"]:disabled { cursor: default; opacity: .5; }
 .check { display: flex; gap: 10px; align-items: flex-start; flex: 1 1 260px; cursor: pointer; }
 .check input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--accent); flex: none; }
 .check small { display: block; color: var(--muted); font-size: .8125rem; }
+.method { display: grid; gap: 6px; justify-items: start; }
+.method b { font-weight: 600; }
+.method small { color: var(--muted); font-size: .8125rem; }
 .btn[aria-expanded="true"] { color: var(--text); }
 
 /* Studio sound progress and checklist */

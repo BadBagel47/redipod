@@ -288,6 +288,50 @@ def main():
         page.wait_for_function("document.querySelector('#exportStatus').textContent.includes('nothing was exported')", timeout=60000)
         assert len(downloads) == 1 and page.is_enabled('#doExportBtn')
         page.close()
+        ctx.unroute('**/dfn3-enc.onnx')
+        # F-032: the echo model as a second step. The graphics part is replaced by a stand-in that halves the sound
+        ctx.route('**/vendor/reuse/gpu-check.js', lambda r: r.fulfill(content_type='text/javascript', body='export const findAdapter = async () => ({ adapter: { info: {} } });'))
+        ctx.route('**/vendor/reuse/model.js', lambda r: r.fulfill(content_type='text/javascript', body='export const ReuseGPU = { create: async () => ({ device: { lost: new Promise(() => {}) } }) };'))
+        ctx.route('**/vendor/reuse/enhance.js', lambda r: r.fulfill(content_type='text/javascript', body='export const enhance = async (m, y, sr, o) => { o.onProgress(1); return { wav: y.map((v) => v / 2) }; };'))
+        ctx.route('**/reuse.safetensors', lambda r: r.fulfill(body='x'))
+        page = ctx.new_page(); page.set_viewport_size({'width': 1280, 'height': 900})
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.goto(url)
+        page.set_input_files('#fileInput', src)
+        page.wait_for_function("redipod.proc.steps === 2 && redipod.proc.step === 2", timeout=600000, polling=50)
+        page.wait_for_function("redipod.proc.state === 'done'", timeout=600000, polling=200)
+        info = page.evaluate('({ n: !!redipod.snd.n, gain: redipod.snd.n.gain, share: redipod.snd.n.share })')
+        assert info['n'] and 1.8 < info['gain'] < 2.2, info        # the halved level is made up for
+        assert info['share']['loud'] < 0.05 and info['share']['lost'] < 0.05, info
+        level = '''(async (m) => { const { renderRange } = await import('/js/engine/mix.js'); const st = { ...redipod.edits.state.sound, ...m };
+            const y = renderRange(redipod.snd, 480000, 960000, st); let s = 0; for (const v of y) s += v * v; return 10 * Math.log10(s / y.length); })'''
+        new, mix, prev = (page.evaluate(level + f"({json.dumps(m)})") for m in ({'method': 'new'}, {'method': 'previous', 'echo': 50}, {'method': 'previous'}))
+        assert abs(new - mix) < 0.5, (new, mix, prev)   # as loud as the mix the model was given
+        page.click('#advancedBtn')
+        assert page.get_attribute('#methodNew', 'aria-pressed') == 'true' and page.is_enabled('#methodNew')
+        page.click('#methodPrevious')
+        assert page.evaluate('redipod.edits.state.sound.method') == 'previous' and page.evaluate('redipod.snd.ready')
+        page.keyboard.press('Control+z')
+        assert page.evaluate('redipod.edits.state.sound.method') == 'new'
+        page.wait_for_timeout(300); page.screenshot(path=os.path.join(tmp, 'method.png'), full_page=True)
+        page.wait_for_function("document.querySelector('#saveState').textContent.includes('Saved')", timeout=5000)
+        page.click('#newFileBtn')
+        page.wait_for_selector('#projectList li')
+        assert 'studio sound saved' in page.inner_text('#projectList li:first-child'), page.inner_text('#projectList li:first-child')
+        # Reopened: both steps come from what was saved, the graphics part is not used
+        ctx.route('**/js/engine/echo-worker.js', lambda r: r.abort())
+        page.click('#projectList li:first-child .btn-small')
+        page.wait_for_selector('#editorView:not([hidden])', timeout=600000)
+        page.wait_for_function("redipod.proc.state === 'done'", timeout=60000, polling=200)
+        assert page.evaluate('!!redipod.snd.n && !redipod.snd.modelFailed'), 'saved echo result was not used'
+        # When the model stops, the previous method takes over
+        page.click('#newFileBtn')
+        page.set_input_files('#fileInput', src)
+        page.wait_for_selector('#editorView:not([hidden])', timeout=600000)
+        page.wait_for_function("redipod.proc.state === 'done'", timeout=600000, polling=200)
+        assert page.evaluate('redipod.snd.modelFailed && !redipod.snd.n && redipod.snd.ready')
+        assert page.get_attribute('#methodPrevious', 'aria-pressed') == 'true'
+        page.close()
         b.close()
     m, w = probe(mp3), probe(wav)
     ms, ws = m['streams'][0], w['streams'][0]

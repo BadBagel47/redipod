@@ -4,6 +4,8 @@ import { WaveView } from './wave.js';
 import * as presets from './presets.js';
 import { renderRange, renderOriginalStereo } from './engine/mix.js';
 import { processAll, speechEnd, ENGINE_VERSION, chunkCount } from './engine/processing.js';
+import { processEcho, echoSupport, ECHO_VERSION } from './engine/echo.js';
+import { sharedShare, useShared, SHARED_LINE } from './engine/shared.js';
 import { findCandidates, pickFlags, KIND_LABEL, KIND_HELP } from './engine/flags.js';
 import { measure, kBlocks, lufsOf, stereoLoudness } from './engine/measure.js';
 import * as store from './projects.js';
@@ -188,7 +190,7 @@ async function renderProjects() {
     const li = document.createElement('li');
     li.innerHTML = '<span class="what"><b></b><small class="num"></small></span><span class="tag"></span>';
     li.querySelector('b').textContent = p.name;
-    const pm = metas.get(p.id), saved = pm?.have?.length ? Math.min(100, Math.floor((pm.have.length / pm.total) * 100)) : 0;
+    const pm = metas.get(p.id), saved = pm?.have?.length ? Math.min(100, Math.floor((pm.echo ? (pm.have.length / pm.total + pm.echo.have.length / pm.echo.total) / 2 : pm.have.length / pm.total) * 100)) : 0;
     const procText = !pm || !saved ? '' : saved >= 100 ? ' · studio sound saved' : ` · studio sound ${saved} %`;
     li.querySelector('small').textContent = nb(`Edited ${when(p.updated)} · ${fmtTime(p.kept ?? p.duration ?? 0)}`) + procText.replace(/(\d+) %/, '$1\u00a0%');
     const tag = li.querySelector('.tag');
@@ -365,27 +367,70 @@ async function procCache(project, snd) {
   }
 }
 
+/** F-032: the same for the second step, the echo model. */
+async function echoCache(project, snd) {
+  if (!project) return null;
+  try {
+    const meta = await store.startEcho(project.id, { version: ECHO_VERSION, total: chunkCount(snd.length) });
+    if (!meta) return null;
+    let saving = true;
+    return {
+      have: new Set(meta.have),
+      load: (k) => store.loadEcho(project.id, k),
+      save: (k, rec) => { if (saving) store.saveEcho(project.id, k, rec).catch((err) => { saving = false; console.warn('Echo model result not saved', err); }); },
+    };
+  } catch (err) {
+    console.warn('Saved echo model result unavailable', err);
+    return null;
+  }
+}
+
+const wantsModel = () => app.edits.state.sound.method !== 'previous';
+
+/** Step 1 is the same for every recording. Step 2, the echo model, runs when it is chosen and this computer can. */
 async function startProcessing() {
-  const snd = app.snd, ctl = new AbortController();
+  const snd = app.snd, ctl = new AbortController(), gone = () => app.snd !== snd || ctl.signal.aborted;
+  app.abort?.abort();
   app.abort = ctl;
-  app.proc = { state: 'running', frac: 0, left: null };
+  const again = !!snd.grids;
+  snd.ready = false;
+  app.proc = { state: 'running', frac: 0, left: null, steps: 1, step: 1 };
   renderProc();
   try {
-    const cache = await procCache(app.project, snd);
-    if (app.snd !== snd || ctl.signal.aborted) return;
-    await processAll(snd, app.an.d, (frac, left, loading) => {
-      if (app.snd !== snd) return;
-      app.proc = { state: 'running', frac, left, loading };
+    app.modelSupport = await echoSupport();
+    if (gone()) return;
+    const model = app.modelSupport && !snd.modelFailed && wantsModel(), steps = model ? 2 : 1;
+    const report = (step) => (frac, left, loading) => {
+      if (gone()) return;
+      app.proc = { state: 'running', frac, left, loading, steps, step };
       renderProc();
-    }, ctl.signal, cache);
-    if (app.snd !== snd) return;
+    };
+    if (!snd.grids) {
+      const cache = await procCache(app.project, snd);
+      if (gone()) return;
+      await processAll(snd, app.an.d, report(1), ctl.signal, cache);
+      if (gone()) return;
+      if (sharedShare(snd.grids.diff, snd.grids.vadIn) > SHARED_LINE && !(await useShared(snd, gone))) return;
+    }
+    if (model && !snd.n) {
+      report(2)(0, null, false);
+      try {
+        const cache = await echoCache(app.project, snd);
+        if (gone()) return;
+        await processEcho(snd, report(2), ctl.signal, cache);
+      } catch (err) {
+        if (err.name === 'AbortError' || gone()) return;
+        console.error(err);
+        snd.modelFailed = true;
+        toast('The new echo reduction could not run here, so the previous method is used');
+      }
+    }
+    if (gone()) return;
+    snd.ready = true;
     app.proc = { state: 'done' };
-    app.cands = findCandidates(app.an, snd.grids);
-    app.flags = pickFlags(app.cands, checkSens());
-    app.view.flags = flagViews();
-    autoEnd();
+    listPlaces();
+    if (!again) autoEnd();
     renderProc();
-    renderChecks();
     syncSound();
     remeasure(true);
     savePending = true; scheduleSave();
@@ -398,6 +443,25 @@ async function startProcessing() {
   }
 }
 
+/** The To check list follows the method in use: which speech is hard to hear afterwards differs. */
+function listPlaces() {
+  const { grids: g, n } = app.snd, used = n && wantsModel();
+  const vadOut = used ? n.vad.map((v, k) => (n.guard[Math.min(n.guard.length - 1, Math.floor(k * 3.2))] > 0.5 ? Math.max(v, g.vadIn[k] ?? 0) : v)) : g.vadOut;
+  app.cands = findCandidates(app.an, { ...g, vadOut });
+  app.flags = pickFlags(app.cands, checkSens());
+  app.view.flags = flagViews();
+  app.listedFor = used;
+  renderChecks();
+}
+
+/** Switching method: prepare the echo model's sound the first time it is needed, otherwise just use it. */
+function onMethod() {
+  const snd = app.snd;
+  if (!snd?.ready) return;
+  if (wantsModel() && !snd.n && app.modelSupport && !snd.modelFailed) { startProcessing(); return; }
+  if (app.listedFor !== !!(snd.n && wantsModel())) listPlaces();
+}
+
 const timeLeft = (s) => `about ${s < 90 ? Math.max(1, Math.round(s / 10) * 10) + ' s' : Math.round(s / 60) + ' min'} left`;
 
 function renderProc() {
@@ -408,7 +472,7 @@ function renderProc() {
   $('procBar').hidden = p.state === 'error';
   if (p.state === 'running') {
     const pc = Math.round(p.frac * 100);
-    $('procTitle').textContent = p.loading ? 'Loading saved studio sound' : 'Preparing studio sound';
+    $('procTitle').textContent = (p.loading ? 'Loading saved studio sound' : 'Preparing studio sound') + (p.steps > 1 ? `, step ${p.step} of ${p.steps}` : '');
     $('procFill').style.width = Math.max(2, pc) + '%';
     $('procBar').setAttribute('aria-valuenow', pc);
     $('procLeft').textContent = p.left == null ? nb(`${pc} %`) : nb(`${pc} % · ${timeLeft(p.left)}`);
@@ -424,7 +488,7 @@ function renderProc() {
   }
   const ready = app.snd?.ready;
   $('modeProcessed').disabled = !ready;
-  for (const id of ['echoRange', 'balRange', 'keepRange', 'musicCheck', 'resetSoundBtn']) $(id).disabled = !ready;
+  for (const id of ['echoRange', 'balRange', 'keepRange', 'musicCheck', 'resetSoundBtn', 'methodPrevious']) $(id).disabled = !ready;
   $('adjustSelBtn').disabled = !ready || !app.view?.selection;
   setMode(app.mode, false);
   syncExportWait();
@@ -471,6 +535,12 @@ function syncSound() {
   $('keepRange').value = s.keep;
   $('keepOut').textContent = nb(`${s.keep} %`);
   $('musicCheck').checked = !!s.music;
+  const can = app.modelSupport !== false && !app.snd?.modelFailed, used = can && s.method !== 'previous';
+  $('methodNew').disabled = !app.snd?.ready || !can;
+  $('methodNew').setAttribute('aria-pressed', String(used));
+  $('methodPrevious').setAttribute('aria-pressed', String(!used));
+  $('methodHelp').textContent = can ? 'New removes more of the room.' : 'New needs a browser and graphics chip with WebGPU. Previous is used here.';
+  $('micNote').hidden = !app.snd?.grids?.shared;
   const m = app.meas;
   if (!app.snd?.ready) $('echoHelp').textContent = 'Measured when the studio sound is ready';
   else if (m?.echoDb != null) $('echoHelp').textContent = s.echo === 0 ? 'Room sound as recorded' : `About ${nb(Math.round(m.echoDb) + ' dB')} less room sound in pauses`;
@@ -522,6 +592,7 @@ function bindSliders() {
   live('balance', $('balRange'));
   live('keep', $('keepRange'));
   $('musicCheck').addEventListener('change', (e) => app.edits.commit((s) => { s.sound.music = e.target.checked; }));
+  for (const [id, v] of [['methodNew', 'new'], ['methodPrevious', 'previous']]) $(id).addEventListener('click', () => app.edits.commit((s) => { s.sound.method = v; }));
   $('resetSoundBtn').addEventListener('click', () => { if (app.edits.resetSound()) toast('Sound settings reset', { label: 'Undo', run: undo }); });
   $('advancedBtn').addEventListener('click', () => {
     const open = $('advanced').hidden;
@@ -760,6 +831,7 @@ function onEditsChanged() {
   remeasure();
   scheduleSave();
   if (app.player.playing) playFrom(currentTime());
+  onMethod();
 }
 
 function renderEditsList() {
@@ -949,7 +1021,7 @@ function renderExportNote() {
   note.hidden = !!app.snd.ready || !!exportWait;
   note.textContent = app.proc.state === 'error'
     ? 'The studio sound stopped before it was ready. Export prepares the rest first.'
-    : `The studio sound is ${nb(Math.round((app.proc.frac || 0) * 100) + ' %')} ready. The export waits for it.`;
+    : 'The studio sound is not ready yet. The export waits for it.';
 }
 
 function presetButton(p, own) {
@@ -1021,7 +1093,7 @@ function syncExportWait() {
   else {
     const pc = Math.round((p.frac || 0) * 100);
     $('exportFill').style.width = pc + '%';
-    $('exportStatus').textContent = `Waiting for the studio sound, ${nb(pc + ' %')}${p.left == null ? '' : ` · ${nb(timeLeft(p.left))}`}`;
+    $('exportStatus').textContent = `Waiting for the studio sound, ${p.steps > 1 ? `step ${p.step} of ${p.steps}, ` : ''}${nb(pc + ' %')}${p.left == null ? '' : ` · ${nb(timeLeft(p.left))}`}`;
   }
 }
 

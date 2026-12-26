@@ -148,7 +148,6 @@ export function buildGrids(snd, d, { m, phiMax, vadIn, vadOut, lags }) {
   const dn = holdMic(d, diff, phiMax);
   const keep = m.map((v, k) => Math.max(v, clip(phiMax[k] * 1.3, 0, 1)));
   snd.grids = { G, diff, dn, m, keep, phiMax, vadIn, vadOut, vad: maxFilter(vadIn, 5), meds, d, music: musicMask(d, vadIn, meds), lag: lags ? lagTracks(lags, dn, vadIn) : null };
-  snd.ready = true;
 }
 
 /** Long stretches of loud sound without speech, likely music (10 ms grid). */
