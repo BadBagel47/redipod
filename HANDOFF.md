@@ -54,6 +54,7 @@ Användarens beslut 2026-12-20:
 - To check-listan (2026-12-22, F-025): inget tak och inget fast antal per sort. Alla ställen som är tydligt relevanta tas med, även om de är många; inget tas med bara för att fylla listan.
 - Ekoborttagning (2026-12-26, F-032): NVIDIA RE-USE för alla avsnitt, alltid med skrattskydd. Generativa modeller som återskapar rösten (vibr) används inte, de låter robotaktiga.
 - Början och slutet klipps med knappar som användaren trycker på, inte automatiskt (2026-12-26, F-034).
+- Ljudet är klart som det är (2026-12-26): NVIDIA-modellen med skydd och ekorättning (varianten Mjukare), i mono. Stereo med rösterna isär och den utjämnade varianten Naturlig är provade och bortvalda.
 - Export ger bara studioljudet, aldrig originalet. Trycker man Export innan bearbetningen är klar väntar exporten och körs när den är klar (användarens beslut 2026-12-25, B-027).
 - Förval och projekt sparas i webbläsaren utan cookie-ruta, eftersom inget lämnar datorn (användarens beslut 2026-12-21).
 
