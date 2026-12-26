@@ -10,6 +10,7 @@ Everything happens on your own computer. The recording is never uploaded.
 
 - **Start and end.** Find start jumps to the talk after the pause that follows an opening chat, and tries the next pause if you press again. Find end stops where the talk stops.
 - **Silence.** The silence at the end is part of the timeline, so you hear it before exporting, and quiet already in the recording counts towards it. Silence can also be put in anywhere, a cough can be silenced without changing the length, and long pauses can be shortened all at once.
+- **Coughs.** Coughs and throat clearing are looked for and listed under To check, where each can be cut out or made silent.
 - **Studio sound.** Less room echo, both voices at the same level, quiet phrases lifted and loud ones eased, clearer speech and softer treble. It is prepared once per recording (a few minutes for a 30-minute episode, depending on the computer). After that every control plays back right away, with no re-export to hear a change.
 - **Compare.** Switch between Original and Processed at the same loudness (press B).
 - **A few controls with real numbers.** Echo reduction, voice balance and how much of the original sound to keep, each showing what it measures.
@@ -79,6 +80,7 @@ Everything is free to use, including commercially, and may be redistributed. Det
 | [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) 1.31.1, runs the models | MIT |
 | [DeepFilterNet3](https://github.com/Rikorose/DeepFilterNet) models | MIT or Apache-2.0 |
 | [Silero VAD](https://github.com/snakers4/silero-vad) model | MIT |
+| [YAMNet](https://www.kaggle.com/models/google/yamnet) model, finds coughs | Apache-2.0 |
 | [NVIDIA NemotronLabs RE-USE](https://huggingface.co/nvidia/NVIDIA-NemotronLabs-RE-USE) model | OpenMDW-1.1 |
 | [re-use-demo](https://github.com/geronimi73/re-use-demo), runs RE-USE on WebGPU | MIT |
 

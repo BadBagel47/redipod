@@ -11,6 +11,7 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 
 ## Nuläge
 
+- 2026-12-26: Mindre eko i ekiga inspelningar (B-042), steg 2 uppdelat på processor och grafikdel (F-033, `echo-cpu.js` och `echo-worker.js`), hostningar i To check (F-040), spardialog före export (F-041).
 - 2026-12-26: Nya redigeringsverktyg: Find start, Find end, tystnad i tidslinjen (även slutet), Shorten pauses, tysta en markering, varning för mickplacering. Redigeringslistan bygger på `Edits.timeline()`, en lista av bitar i ordning, som förberedelse för att flytta sektioner (F-037). Snabba tester: tests/edits.mjs och tests/editing.py.
 - 2026-12-26: Ny ekoborttagning (NVIDIA RE-USE, WebGPU) som steg 2 för alla avsnitt, med skydd, och rätt mickblandning när mickarna hör båda rösterna (F-032, B-029). Testas i smoke.py med en ersättare för grafikdelen; med `?gpu=any` körs den riktiga modellen i mjukvara (cirka 5 min per 2 s ljud).
 - 2026-12-25: Export ger bara studioljudet och väntar på bearbetningen om den inte är klar (B-027).

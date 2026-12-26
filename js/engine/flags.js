@@ -27,8 +27,9 @@ const sevOf = (v, more, fewer) => (v - more) / (fewer - more);
 export const SENSITIVITY = { fewer: 1, more: 0 };
 
 /** an: waveform analysis (peakM per 5 ms), g: grids from processing. Returns every candidate place with its severity. */
-export function findCandidates(an, g) {
-  const c = [];
+export function findCandidates(an, g, coughs = []) {
+  // Coughs (F-040): `exact` is the sound itself, for cutting it out or making it silent
+  const c = coughs.map(({ a, b, p }) => ({ kind: 'cough', a, b, exact: [a, b], sev: sevOf(p, 0.2, 0.5) }));
   // Quiet: speech in the recording that is hard to hear after processing
   const bad = new Float32Array(g.vadIn.length).map((v, k) => (v > 0.6 && g.vadOut[k] < 0.3 ? 1 : 0));
   // Share of speech frames lost around each moment (B-026: this is a share, 0–1; the old rule
@@ -67,7 +68,8 @@ export function findCandidates(an, g) {
   const over = new Float32Array(K).map((_, k) => (vad50(k) < 0.5 && m50(k) < 0.3 ? pk[k] - base[k] : 0));
   for (const [a, b] of runs(over.map((v) => v > 26), 0.05, 0, 2.0)) {
     let s = 0; for (let k = Math.floor(a / 0.05); k < Math.ceil(b / 0.05) && k < K; k++) s = Math.max(s, over[k]);
-    c.push({ kind: 'bang', a: Math.max(0, a - 0.3), b: b + 0.3, sev: sevOf(s, 30, 36) });
+    if (coughs.some((q) => q.a < b + 0.3 && q.b > a - 0.3)) continue;
+    c.push({ kind: 'bang', a: Math.max(0, a - 0.3), b: b + 0.3, exact: [a, b], sev: sevOf(s, 30, 36) });
   }
   return c;
 }
@@ -78,14 +80,16 @@ export function pickFlags(cands, sens = 'fewer') {
   const flags = cands.filter((f) => f.sev >= line).sort((p, q) => p.a - q.a);
   const out = [];
   for (const f of flags) {
-    const l = out[out.length - 1];
+    // Neighbours become one place, but a cough stays a place of its own
+    const l = out.findLast((q) => (q.kind === 'cough') === (f.kind === 'cough'));
     if (l && f.a < l.b + 1) {
       l.b = Math.max(l.b, f.b + 0.3);
-      if (f.sev > l.sev) { l.kind = f.kind; l.sev = f.sev; l.at = f.a; }
+      if (f.sev > l.sev) { l.kind = f.kind; l.sev = f.sev; l.at = f.a; l.exact = f.exact; }
       continue;
     }
     out.push({ ...f, at: f.a, a: Math.max(0, f.a - 0.3), b: f.b + 0.3 });
   }
+  out.sort((p, q) => p.a - q.a);
   // The key follows the most severe part, so a place keeps its tick when the sensitivity changes
   return out.map(({ at, ...f }, i) => ({ ...f, n: i + 1, key: `${f.kind}-${Math.round(at * 10)}` }));
 }
@@ -93,8 +97,9 @@ export function pickFlags(cands, sens = 'fewer') {
 /** Kept for callers that want one step: the "Fewer" list. */
 export const findFlags = (an, g, sens = 'fewer') => pickFlags(findCandidates(an, g), sens);
 
-export const KIND_LABEL = { quiet: 'Quiet', loud: 'Loud', bang: 'Bang', laugh: 'Laugh' };
+export const KIND_LABEL = { cough: 'Cough', quiet: 'Quiet', loud: 'Loud', bang: 'Bang', laugh: 'Laugh' };
 export const KIND_HELP = {
+  cough: 'A cough or throat clearing',
   quiet: 'Quiet speech, check that it can be heard',
   loud: 'Much louder than around it',
   bang: 'A sudden knock or bang',

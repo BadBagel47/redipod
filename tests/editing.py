@@ -27,7 +27,9 @@ def main():
     srv = serve(); errors = []
     with sync_playwright() as p:
         b = p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required'], **({'executable_path': os.environ['CHROMIUM']} if os.environ.get('CHROMIUM') else {}))
-        page = b.new_context(accept_downloads=True, viewport={'width': 1280, 'height': 1000}).new_page()
+        ctx = b.new_context(accept_downloads=True, viewport={'width': 1280, 'height': 1000})
+        ctx.add_init_script('window.showSaveFilePicker = undefined')   # nobody answers the save dialog here
+        page = ctx.new_page()
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
         page.goto(f'http://127.0.0.1:{srv.server_address[1]}/')
@@ -81,6 +83,17 @@ def main():
             return [r(24.1, 24.9), r(23.3, 23.9), r(25.1, 25.7)]; })()""")
         assert rms[0] == 0 and rms[1] > 1e-3 and rms[2] > 1e-3, rms
         assert 'Silenced' in page.inner_text('#editsList') and page.locator('#checkList .k:has-text("Your selection")').count() == 0
+        # F-040: a cough in the list can be cut out or made silent (this recording has none, so one is put in)
+        page.wait_for_function('Array.isArray(redipod.coughs)', timeout=60000)
+        assert page.evaluate('redipod.coughs.length') == 0, page.evaluate('redipod.coughs')
+        page.evaluate("redipod.cands.push({ kind: 'cough', a: 28, b: 28.4, exact: [28, 28.4], sev: 2 })")
+        page.click('#sensMore'); page.click('#sensFewer')
+        page.click('#checkList li:has-text("Cough") button[aria-label*="djust"]'); page.wait_for_timeout(200); page.screenshot(path=os.path.join(tmp, 'cough.png'))
+        n = len(st()['adj']); page.click('.adj-panel button:has-text("Make silent")')
+        assert len(st()['adj']) == n + 1 and [st()['adj'][-1][k] for k in 'ab'] == [28, 28.4], st()['adj']
+        page.keyboard.press('Control+z')
+        page.click('#checkList li:has-text("Cough") button[aria-label*="djust"]'); page.click('.adj-panel button:has-text("Cut out")')
+        assert [28, 28.4] in st()['cuts']; page.keyboard.press('Control+z'); assert abs(kept() - before) < 0.001
         # Shorten pauses, restore them
         page.click('#pausesBtn'); page.wait_for_timeout(300); page.screenshot(path=os.path.join(tmp, 'pauses.png'))
         assert '1 pause' in page.inner_text('#pauseFound').replace('\xa0', ' '), page.inner_text('#pauseFound')
@@ -97,6 +110,15 @@ def main():
         a = int((pos[0] + 0.02) * SR); z = int((pos[0] + pos[1] - 0.02) * SR)
         assert abs(y[a:z]).max() == 0 and abs(y[:a - SR // 10]).max() > 0.01
         assert abs(y[-int(1.0 * SR):]).max() == 0, 'the ending is not silent'
+        # F-041: name and place are asked for first; the file goes there, and closing the dialog exports nothing
+        page.evaluate('''() => { window.asked = []; window.written = null; window.showSaveFilePicker = async (o) => {
+            asked.push([o.suggestedName, redipod.exporting]); if (asked.length === 1) throw new DOMException('closed', 'AbortError');
+            return { name: 'chosen.wav', getFile: async () => ({ size: written ? written.size : 0 }), createWritable: async () => ({ write: async (b) => { written = b; }, close: async () => {} }) }; }; }''')
+        page.click('#exportBtn'); page.click('#exportDialog [data-key=format] [data-val=wav]'); page.click('#doExportBtn'); page.wait_for_timeout(300)
+        assert page.evaluate('asked.length === 1 && !redipod.exporting && written === null') and page.is_enabled('#doExportBtn')
+        page.click('#doExportBtn'); page.wait_for_function("!document.querySelector('#exportDialog').open", timeout=60000)
+        assert page.evaluate('asked') == [['talk.wav', False], ['talk.wav', False]] and page.evaluate('written.size') == os.path.getsize(wav), page.evaluate('asked')
+        assert 'Saved chosen.wav' in page.inner_text('#toast')
         # Saved with the project
         page.wait_for_function("document.querySelector('#saveState').textContent.includes('Saved')", timeout=5000)
         page.reload(); page.click('#projectList li .btn-small'); page.wait_for_selector('#editorView:not([hidden])', timeout=60000)

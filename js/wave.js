@@ -31,7 +31,7 @@ export class WaveView {
     const v = (n) => cs.getPropertyValue(n).trim();
     this.col = { v1: v('--voice-1'), v2: v('--voice-2'), shade: v('--shade'), accent: v('--accent'), cut: v('--cut'),
       cutSoft: v('--cut-soft'), playhead: v('--playhead'), muted: v('--muted'), line: v('--line-strong'), adj: v('--adj'), gap: v('--gap'),
-      quiet: v('--flag-quiet'), loud: v('--flag-loud'), bang: v('--flag-loud'), laugh: v('--flag-laugh'), custom: v('--adj') };
+      quiet: v('--flag-quiet'), loud: v('--flag-loud'), bang: v('--flag-loud'), cough: v('--flag-cough'), laugh: v('--flag-laugh'), custom: v('--adj') };
   }
 
   // Axis: the source timeline, with cuts left out when folded and with room for silences that were put in.

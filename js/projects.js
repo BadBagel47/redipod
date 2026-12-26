@@ -173,6 +173,23 @@ export async function loadEcho(id, k) {
   return (await tx(['proc'], 'readonly', async (t, set) => set(await req(t.objectStore('proc').get(echoKey(id, k)))))) || null;
 }
 
+/** B-042: the changed stretches in an echoey recording, [{ at, y }], or null when they are not saved. */
+export async function loadEchoFix(id, version) {
+  const r = await tx(['proc'], 'readonly', async (t, set) => set(await req(t.objectStore('proc').get(echoKey(id, 'fix')))));
+  return r?.version === version ? r.patches : null;
+}
+export async function saveEchoFix(id, version, patches) {
+  const bytes = patches.reduce((s, p) => s + p.y.byteLength, 0);
+  await tx(['proc', 'procmeta'], 'readwrite', async (t) => {
+    const meta = await req(t.objectStore('procmeta').get(id));
+    if (!meta?.echo) return;
+    t.objectStore('proc').put({ version, patches }, echoKey(id, 'fix'));
+    const more = bytes - (meta.echo.fixBytes || 0);
+    meta.echo.fixBytes = bytes; meta.echo.bytes += more; meta.bytes += more;
+    t.objectStore('procmeta').put(meta);
+  });
+}
+
 export async function saveEcho(id, k, rec) {
   const bytes = Object.values(rec).reduce((s, v) => s + v.byteLength, 0);
   await tx(['proc', 'procmeta'], 'readwrite', async (t) => {

@@ -1,7 +1,7 @@
 // Signal helpers around the echo model: 48 <-> 16 kHz, the treble the model does not see, and
 // where to put the ordinary sound back because the model removed a voice or laughter.
 
-import { SR, gauss, maxFilter, percentile, clip, stft2, istft2, FB, HOP } from './dsp.js';
+import { SR, gauss, maxFilter, percentile, clip, gridAt, stft2, istft2, FB, HOP } from './dsp.js';
 import { VAD_HOP } from './vad.js';
 
 const HALF = 192;
@@ -95,20 +95,21 @@ export function guard({ lb, ln, sw, vadIn, vadN }, fixedLine) {
   const K = lb.length, at = (v, k) => v[Math.min(v.length - 1, Math.floor((k + 0.5) * 480 / VAD_HOP))];
   const talk = [];
   for (let k = 0; k < K; k++) if (at(vadIn, k) > 0.8) talk.push(k);
-  if (!talk.length) return { g: new Float32Array(K), gain: 1, share: { loud: 0, lost: 0 } };
+  if (!talk.length) return { g: new Float32Array(K), gain: 1, share: { loud: 0, lost: 0 }, room: 0, mid: -90 };
   const p50 = percentile(talk.map((k) => lb[k]), 50), p65 = percentile(lb, 65);
   const med = percentile(talk.filter((k) => lb[k] > p50).map((k) => ln[k] - lb[k]), 50);
   // Laughter and shouting: loud sound that is gone. Two people at once: the model keeps the main voice and
   // takes the other one out, which leaves holes in the spectrum. Ordinary speech measured at most 2.7 dB
   // here (episodes 1, 3 and 5), overlapping voices mostly above 3.4.
   const mid = percentile(lb, 50), w = lb.map((v) => Math.max(0, v - mid + 6));
-  const num = gauss(sw.map((v, k) => v * w[k]), 10), den = gauss(w, 10);
-  const hole = num.map((v, k) => v / (den[k] + 1e-3));
-  // An echoey recording has larger holes everywhere (episode 6: 3.5 dB in the middle), so the line follows it
-  const line = Math.max(2.7, percentile(talk.filter((k) => lb[k] > mid).map((k) => hole[k]), 50) + 2.2);
+  const num = gauss(sw.map((v, k) => v * w[k]), 10), den = gauss(w, 10), hole = num.map((v, k) => v / (den[k] + 1e-3));
+  // B-042: the model takes out more everywhere in an echoey recording (usual 3.5 dB in episode 6, about 0.8 in
+  // episodes 1–5), so the lines follow it. room is 0 for a normal recording and 1 for an echoey one.
+  const usual = percentile(talk.filter((k) => lb[k] > mid).map((k) => hole[k]), 50), room = clip((usual - 1.5) / 1.5, 0, 1);
+  const line = fixedLine ?? Math.max(2.7, usual + 2.2, 2 * usual + 1);
   const loud = new Float32Array(K).map((_, k) => Math.max(
-    clip((lb[k] - ln[k] + med - 2) / 3, 0, 1) * clip((lb[k] - p65) / 4, 0, 1),
-    clip((hole[k] - (fixedLine ?? line)) / 0.8, 0, 1) * clip((lb[k] - mid + 6) / 4, 0, 1)));
+    clip((lb[k] - ln[k] + med - 2 - 2 * room) / (3 + room), 0, 1) * clip((lb[k] - p65) / 4, 0, 1),
+    clip((hole[k] - line) / 0.8, 0, 1) * clip((lb[k] - mid + 6) / 4, 0, 1)));
   // Speech the detector heard before but not after, for at least 0.2 s (word endings are shorter)
   const V = Math.min(vadIn.length, vadN.length), miss = new Uint8Array(V), lost = new Float32Array(K);
   for (let k = 0; k < V; k++) miss[k] = vadIn[k] > 0.6 && vadN[k] < 0.3 ? 1 : 0;
@@ -122,5 +123,73 @@ export function guard({ lb, ln, sw, vadIn, vadN }, fixedLine) {
   const g1 = spread(loud, 31, 8), g2 = spread(lost, 21, 5);
   const g = g1.map((v, k) => clip(Math.max(v, g2[k]), 0, 1));
   const share = (v) => v.reduce((s, q) => s + (q > 0.5 ? 1 : 0), 0) / K;
-  return { g, gain: Math.pow(10, -med / 20), share: { loud: share(g1), lost: share(g2) } };
+  return { g, gain: Math.pow(10, -med / 20), share: { loud: share(g1), lost: share(g2) }, room, mid };
+}
+
+/** Late echo turned down between 120 Hz and about 4 kHz. It opens at once and closes over 90 ms, so voices are not choked. */
+export function dampen(x, room, strength, floorDb) {
+  const [S] = stft2(x), T = S.T, hop = HOP / SR, t60 = 0.8, dec = Math.exp(-13.8 * hop / t60), tail = Math.exp(-13.8 * 4 * hop / t60);
+  const G = new Float32Array(FB * T), P = new Float32Array(T), fl = Math.pow(10, floorDb / 10), a = Math.exp(-hop / 0.09);
+  for (let f = 0; f < FB; f++) {
+    const o = f * T;
+    for (let t = 0; t < T; t++) P[t] = S.R[o + t] ** 2 + S.I[o + t] ** 2;
+    const q = gauss(P, 1);
+    let acc = 0;
+    for (let t = 0; t < T; t++) {
+      if (t >= 4) acc = dec * acc + (1 - dec) * q[t - 4];
+      G[o + t] = Math.sqrt(Math.max(1 - strength * room * acc * tail / (q[t] + 1e-14), fl));
+    }
+  }
+  const col = new Float32Array(FB);
+  for (let t = 0; t < T; t++) {
+    for (let f = 0; f < FB; f++) col[f] = G[f * T + t];
+    const q = gauss(col, 1.5);
+    for (let f = 0; f < FB; f++) G[f * T + t] = q[f];
+  }
+  for (let f = 0; f < FB; f++) {
+    const h = f * SR / 2048, b = clip((h - 120) / 100, 0, 1) * (1 - clip((h - 3000) / 2000, 0, 1)), o = f * T;
+    let y = 0;
+    for (let t = 0; t < T; t++) {
+      const d = 20 * Math.log10(G[o + t]);
+      y = t === 0 || d > y ? d : a * y + (1 - a) * d;
+      const g = 1 - b + b * Math.pow(10, y / 20);
+      S.R[o + t] *= g; S.I[o + t] *= g;
+    }
+  }
+  return istft2(S, null, x.length)[0];
+}
+
+/**
+ * B-042, echoey recordings only: what the protection puts back has its echo damped and comes in at half strength,
+ * and where the model let a loud sound through almost untouched its echo is damped too.
+ * n = the model's output, mix = the ordinary sound, g = guard and lb = levels on the same 10 ms grid.
+ * Returns the changed stretches between from and to: [{ at, y }].
+ */
+export function repair({ n, mix, g, lb, mid, room, gain, from, to }) {
+  const K = Math.floor(n.length / 480), A = new Float32Array(K), B = new Float32Array(K), C = new Float32Array(K);
+  for (let k = 0; k < K; k++) {
+    let p = 0, r = 0, c = 0;
+    for (let i = k * 480; i < k * 480 + 480; i++) { p += n[i] * n[i]; r += mix[i] * mix[i]; c += n[i] * mix[i]; }
+    A[k] = p; B[k] = r; C[k] = c;
+  }
+  const a = gauss(A, 8), b = gauss(B, 8), c = gauss(C, 8);
+  const same = a.map((v, k) => room * clip((c[k] / Math.sqrt(v * b[k] + 1e-20) - 0.955) / 0.025, 0, 1) * clip(((lb[k] ?? -90) - mid) / 3, 0, 1));
+  const h = gauss(maxFilter(same, 31), 8), amt = 1 - 0.5 * room;
+  const on = h.map((v, k) => (Math.max(v, g[k] ?? 0) > 0.01 ? 1 : 0));
+  if (!on.some(Boolean)) return [];
+  const own = dampen(n, room, 1.6, -9), back = dampen(mix, room, 2.4, -15), out = [];
+  for (let k = 0; k < K;) {
+    let e = k; while (e < K && on[e] === on[k]) e++;
+    const s = Math.max(from, k * 480), z = Math.min(to, e === K ? n.length : e * 480);
+    if (on[k] && z > s) {
+      const y = new Float32Array(z - s);
+      for (let i = s; i < z; i++) {
+        const w = gridAt(g, i, 480), q = gridAt(h, i, 480);
+        y[i - s] = (n[i] * (1 - q) + own[i] * q) * (1 - w * amt) + back[i] * w * amt / gain;
+      }
+      out.push({ at: s, y });
+    }
+    k = e;
+  }
+  return out;
 }

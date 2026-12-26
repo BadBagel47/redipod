@@ -33,4 +33,23 @@ const d = [0, 1].map(() => new Float32Array(2000).map((_, k) => (talk(k * 0.05) 
 assert.deepEqual(findPauses(d, vad, 1.5, 100).map(([a, b]) => [Math.round(a), Math.round(b)]), [[8, 12], [30, 32], [95, 100]]);
 assert.deepEqual(startCandidates(d, vad, 100).map((c) => Math.round(c.t)), [12, 32]);
 assert.ok(Math.abs(soundEnd(d, vad)(100) - 95) < 0.1);
+// The protection of the echo model's result (B-042): a normal recording is left alone, an echoey one gets repaired
+const { guard, repair } = await import('../js/engine/echo-dsp.js');
+const K = 2000, lb = new Float32Array(K).map((_, k) => (k % 100 < 70 ? 3 * Math.sin(k) : -25)), speech = new Float32Array(625).fill(0.9);
+const grids = (hole, drop) => ({ lb, ln: lb.map((v) => v - drop), sw: new Float32Array(K).fill(hole), vadIn: speech, vadN: speech });
+assert.equal(guard(grids(0.8, 0.8)).room, 0); assert.equal(guard(grids(3.5, 3.6)).room, 1);
+assert.equal(guard(grids(3.5, 3.6)).share.loud, 0, 'an even loss is no reason to put echo back');
+const laugh = { ...grids(3.5, 3.6), lb: lb.slice() }; for (let k = 500; k < 560; k++) { laugh.lb[k] = 10; laugh.ln[k] = -10; }
+assert.ok(guard(laugh).g[530] > 0.9 && guard(laugh).g[300] < 0.01);
+const noise = (n, a, f) => new Float32Array(n).map((_, i) => a * Math.sin(i * f) * Math.sin(i * 0.0007));
+const part = { n: noise(96000, 0.1, 0.05), mix: noise(96000, 1, 0.05), g: new Float32Array(200), lb: new Float32Array(200).fill(-40), mid: 0, room: 1, gain: 1.5, from: 0, to: 96000 };
+assert.deepEqual(repair(part), []);
+part.g.fill(1, 80, 120); const p = repair(part);
+assert.ok(p.length === 1 && p[0].at === 80 * 480 && p[0].y.length === 40 * 480);
+// A cough at 10.2–10.7 s followed by a louder word at 11.2 s: the place is the cough
+const { coughPlaces } = await import('../js/engine/coughs.js');
+const cd = [0, 1].map(() => new Float32Array(400).map((_, k) => (k >= 204 && k < 214 ? -40 : k >= 224 && k < 240 ? -28 : -68)));
+const cs = new Float32Array(42); cs[20] = 0.5; cs[21] = 0.8; cs[22] = 0.25;
+const [cough, ...rest] = coughPlaces(cs, cd);
+assert.ok(!rest.length && Math.abs(cough.a - 10.15) < 0.01 && Math.abs(cough.b - 10.75) < 0.01 && cough.p > 0.79, JSON.stringify(cough));
 console.log('OK');

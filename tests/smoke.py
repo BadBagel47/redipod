@@ -50,6 +50,7 @@ def main():
     with sync_playwright() as p:
         b = p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required'], **({'executable_path': os.environ['CHROMIUM']} if os.environ.get('CHROMIUM') else {}))
         ctx = b.new_context(accept_downloads=True)
+        ctx.add_init_script('window.showSaveFilePicker = undefined')   # nobody answers the save dialog here
         # Narrow screen: layout only
         page = ctx.new_page(); page.set_viewport_size({'width': 390, 'height': 844})
         page.on('pageerror', lambda e: errors.append(str(e)))
@@ -289,10 +290,12 @@ def main():
         assert len(downloads) == 1 and page.is_enabled('#doExportBtn')
         page.close()
         ctx.unroute('**/dfn3-enc.onnx')
-        # F-032: the echo model as a second step. The graphics part is replaced by a stand-in that halves the sound
+        # F-032: the echo model as a second step. The graphics part is replaced by a stand-in that turns the sound down a little
         ctx.route('**/vendor/reuse/gpu-check.js', lambda r: r.fulfill(content_type='text/javascript', body='export const findAdapter = async () => ({ adapter: { info: {} } });'))
-        ctx.route('**/vendor/reuse/model.js', lambda r: r.fulfill(content_type='text/javascript', body='export const ReuseGPU = { create: async () => ({ device: { lost: new Promise(() => {}) } }) };'))
-        ctx.route('**/vendor/reuse/enhance.js', lambda r: r.fulfill(content_type='text/javascript', body='export const enhance = async (m, y, sr, o) => { o.onProgress(1); return { wav: y.map((v) => v / 2) }; };'))
+        ctx.route('**/vendor/reuse/model.js', lambda r: r.fulfill(content_type='text/javascript', body='''
+            export const largestBufferBytes = () => 1;
+            export const ReuseGPU = { create: async () => ({ device: { lost: new Promise(() => {}) }, maxBufferBytes: 1e9,
+              run: async (mag, pha) => ({ mag: mag.map((v) => Math.log1p(Math.expm1(v) * 0.9)), pha }) }) };'''))
         ctx.route('**/reuse.safetensors', lambda r: r.fulfill(body='x'))
         page = ctx.new_page(); page.set_viewport_size({'width': 1280, 'height': 900})
         page.on('pageerror', lambda e: errors.append(str(e)))
@@ -301,7 +304,7 @@ def main():
         page.wait_for_function("redipod.proc.steps === 2 && redipod.proc.step === 2", timeout=600000, polling=50)
         page.wait_for_function("redipod.proc.state === 'done'", timeout=600000, polling=200)
         info = page.evaluate('({ n: !!redipod.snd.n, gain: redipod.snd.n.gain, share: redipod.snd.n.share })')
-        assert info['n'] and 1.8 < info['gain'] < 2.2, info        # the halved level is made up for
+        assert info['n'] and 1.05 < info['gain'] < 1.15, info        # the lower level is made up for
         assert info['share']['loud'] < 0.05 and info['share']['lost'] < 0.05, info
         level = '''(async (m) => { const { renderRange } = await import('/js/engine/mix.js'); const st = { ...redipod.edits.state.sound, ...m };
             const y = renderRange(redipod.snd, 480000, 960000, st); let s = 0; for (const v of y) s += v * v; return 10 * Math.log10(s / y.length); })'''

@@ -4,8 +4,9 @@ import { WaveView } from './wave.js';
 import * as presets from './presets.js';
 import { renderRange, renderOriginalStereo } from './engine/mix.js';
 import { processAll, speechEnd, ENGINE_VERSION, chunkCount } from './engine/processing.js';
-import { processEcho, echoSupport, ECHO_VERSION } from './engine/echo.js';
+import { processEcho, echoSupport, ECHO_VERSION, FIX_VERSION } from './engine/echo.js';
 import { sharedShare, earlyShare, useShared, SHARED_LINE } from './engine/shared.js';
+import { findCoughs, COUGH_VERSION } from './engine/coughs.js';
 import { findCandidates, pickFlags, KIND_LABEL, KIND_HELP } from './engine/flags.js';
 import { measure, kBlocks, lufsOf, stereoLoudness } from './engine/measure.js';
 import * as store from './projects.js';
@@ -298,7 +299,7 @@ function startEditor(file, snd, an, project) {
   app.edits = new Edits(snd.duration);
   app.edits.defaultTail = presets.findPreset(app.presetId).silence;
   app.edits.soundEnd = soundEnd(an.d, null);
-  app.startTry = null; app.playheadOff = 0;
+  app.startTry = null; app.playheadOff = 0; app.coughs = null;
   // F-030: judged from the loud parts right away, so it is said before the long processing
   app.bothHear = an.stereo && !an.sameChannels && earlyShare(an.d) > SHARED_LINE;
   if (app.bothHear && !project?.state) toast('Both mics hear both voices about equally. See the note under Levels.');
@@ -392,6 +393,8 @@ async function echoCache(project, snd) {
     return {
       have: new Set(meta.have),
       load: (k) => store.loadEcho(project.id, k),
+      loadFix: () => store.loadEchoFix(project.id, FIX_VERSION),
+      saveFix: (p) => { store.saveEchoFix(project.id, FIX_VERSION, p).catch((err) => console.warn('Echo changes not saved', err)); },
       save: (k, rec) => { if (saving) store.saveEcho(project.id, k, rec).catch((err) => { saving = false; console.warn('Echo model result not saved', err); }); },
     };
   } catch (err) {
@@ -449,6 +452,7 @@ async function startProcessing() {
     syncSound();
     remeasure(true);
     savePending = true; scheduleSave();
+    lookForCoughs(snd, ctl.signal);
     if (app.player.playing && app.mode === 'processed') playFrom(currentTime());
   } catch (err) {
     if (err.name === 'AbortError' || app.snd !== snd) return;
@@ -458,11 +462,25 @@ async function startProcessing() {
   }
 }
 
+/** F-040: runs on its own afterwards, so nothing waits for it. What it found is saved with the project. */
+async function lookForCoughs(snd, signal) {
+  if (app.coughs) return;
+  const saved = app.project?.coughs;
+  if (saved?.version === COUGH_VERSION) { app.coughs = saved.list; listPlaces(); return; }
+  try {
+    const list = await findCoughs(snd, app.an.d, signal);
+    if (app.snd !== snd) return;
+    app.coughs = list;
+    if (app.project) { app.project.coughs = { version: COUGH_VERSION, list }; savePending = true; scheduleSave(); }
+    if (snd.ready) listPlaces();
+  } catch (err) { if (err.name !== 'AbortError') console.warn('Coughs could not be looked for', err); }
+}
+
 /** The To check list follows the method in use: which speech is hard to hear afterwards differs. */
 function listPlaces() {
-  const { grids: g, n } = app.snd, used = n && wantsModel();
-  const vadOut = used ? n.vad.map((v, k) => (n.guard[Math.min(n.guard.length - 1, Math.floor(k * 3.2))] > 0.5 ? Math.max(v, g.vadIn[k] ?? 0) : v)) : g.vadOut;
-  app.cands = findCandidates(app.an, { ...g, vadOut });
+  const { grids: g, n } = app.snd, used = !!(n && wantsModel());
+  const vadOut = used ? n.vad.map((v, k) => (n.back[Math.min(n.back.length - 1, Math.floor(k * 3.2))] > 0.5 ? Math.max(v, g.vadIn[k] ?? 0) : v)) : g.vadOut;
+  app.cands = findCandidates(app.an, { ...g, vadOut }, app.coughs || []);
   app.flags = pickFlags(app.cands, checkSens());
   app.view.flags = flagViews();
   app.listedFor = used;
@@ -718,7 +736,7 @@ const CTRL = {
   echo: { key: 'echo', name: 'Echo reduction here', min: -50, max: 50, step: 5, fmt: (v) => (v === 0 ? 'As rest' : `${v > 0 ? '+' : '−'}${Math.abs(v)} %`), lo: 'Less', hi: 'More' },
   orig: { key: 'orig', name: 'Original here', min: 0, max: 60, step: 5, fmt: (v) => `${v} %`, lo: '0 %', hi: '60 %' },
 };
-const KIND_CTRLS = { quiet: ['lift', 'echo', 'orig'], laugh: ['echo', 'orig'], loud: ['level', 'echo'], bang: ['level', 'orig'], custom: ['level', 'echo', 'orig'] };
+const KIND_CTRLS = { cough: ['level'], quiet: ['lift', 'echo', 'orig'], laugh: ['echo', 'orig'], loud: ['level', 'echo'], bang: ['level', 'orig'], custom: ['level', 'echo', 'orig'] };
 
 function adjLabel(r) {
   if (r.mute) return 'Silent';
@@ -862,6 +880,15 @@ function adjPanel(it) {
   reset.onclick = () => { if (it.adj) app.edits.removeAdj(it.adj.id); };
   const done = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn-small btn-primary', textContent: 'Done' });
   done.onclick = () => { if (it.kind !== 'custom') app.checked.add(it.key); app.openKey = null; renderChecks(); scheduleSave(); };
+  if (it.exact) {
+    // A cough or a bang: take it out, or keep the length and make it silent
+    const finish = (text) => { app.checked.add(it.key); app.openKey = null; renderChecks(); scheduleSave(); toast(text, { label: 'Undo', run: undo }); };
+    const cut = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn-small', textContent: 'Cut out' });
+    cut.onclick = () => { app.edits.addCut(...it.exact); finish(`${it.label} cut out`); };
+    const mute = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn-small', textContent: 'Make silent' });
+    mute.onclick = () => { app.edits.addMute(...it.exact); finish(`${it.label} made silent, same length`); };
+    act.append(cut, mute);
+  }
   act.append(reset, done);
   p.append(act);
   return p;
@@ -1226,16 +1253,39 @@ function syncExportWait() {
   }
 }
 
+/**
+ * F-041: ask for name and place when Export is pressed. Returns a file handle, null when the browser cannot
+ * (the file is then downloaded as usual), or false when the user closed the save dialog.
+ */
+async function pickFile(name, format) {
+  if (!window.showSaveFilePicker) return null;
+  const [mime, description] = format === 'mp3' ? ['audio/mpeg', 'MP3 audio'] : ['audio/wav', 'WAV audio'];
+  try {
+    return await window.showSaveFilePicker({ suggestedName: `${name}.${format}`, types: [{ description, accept: { [mime]: [`.${format}`] } }] });
+  } catch (err) {
+    if (err.name === 'AbortError') return false;
+    console.warn('Save dialog unavailable', err);
+    return null;
+  }
+}
+/** Choosing a new file creates it empty; take it away again when nothing was exported. A file with content is left alone. */
+async function dropEmpty(handle) {
+  try { if (handle && (await handle.getFile()).size === 0) await handle.remove?.(); } catch (e) { /* leave it */ }
+}
+
 async function doExport() {
   if (app.exporting) return;
   const p = { ...draft };
   const name = ($('fileNameInput').value.trim() || 'episode').replace(/[\\/:*?"<>|]+/g, '-').replace(/\.(mp3|wav)$/i, '');
   const fill = $('exportFill'), status = $('exportStatus');
+  const handle = await pickFile(name, p.format);
+  if (handle === false || app.exporting || !$('exportDialog').open) return;
   $('exportProgress').hidden = false;
   if (!app.snd.ready) {
     setExportBusy(true, true);
     const result = await waitForStudioSound();
     setExportBusy(false);
+    if (result !== 'ready') dropEmpty(handle);
     if (result === 'cancelled') return;
     renderExport();
     if (result === 'error') { status.textContent = 'The studio sound could not be prepared, so nothing was exported.'; return; }
@@ -1280,12 +1330,17 @@ async function doExport() {
       blob = encodeWav(mono, p.channels, tail.add);
     }
     progress(1, 'Done');
-    download(blob, `${name}.${p.format}`);
+    let saved = false;
+    if (handle) {
+      try { const w = await handle.createWritable(); await w.write(blob); await w.close(); saved = true; } catch (err) { console.warn('Could not write to the chosen place', err); }
+    }
+    if (!saved) download(blob, `${name}.${p.format}`);
     if (app.project) { app.project.exported = Date.now(); savePending = true; saveNow(); }
     $('exportDialog').close();
-    toast(`Saved ${name}.${p.format}`);
+    toast(handle && !saved ? `Could not save there, so ${name}.${p.format} was downloaded instead` : `Saved ${saved ? handle.name : `${name}.${p.format}`}`);
   } catch (err) {
     console.error(err);
+    dropEmpty(handle);
     status.textContent = 'Export failed. Try again, or pick WAV.';
   } finally {
     setExportBusy(false);
