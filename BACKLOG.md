@@ -5,11 +5,7 @@ Bakgrund och ljudkrav: [docs/plan.md](docs/plan.md)
 
 ## Proposed runs
 
-Prioriterat för: mindre att gå igenom i varje avsnitt.
-
-- **A** – stark modell, medel – Bara ställen som sticker ut i det färdiga ljudet
-  - B-050 – To check bedömer ljudet efter bearbetningen, cirka 5 ställen per avsnitt med Fewer och 20 med More
-  - F-051 – Ett ställe i To check zoomas in och markeras, och kanterna på markeringen går att dra
+Inga grupper väntar.
 
 Agentens förslag: F-043 (fungera bra för fler inspelningar), B-048 (toppnivå i mp3)
 
@@ -22,8 +18,6 @@ Agentens förslag: F-043 (fungera bra för fler inspelningar), B-048 (toppnivå 
 | B-044 | Medel | Öppen, väntar på svar | Spardialogen kommer inte direkt när användaren trycker på Export (2026-12-26, F-041). Trolig orsak: webbläsaren saknar showSaveFilePicker (Brave har den avstängd som standard; Safari och Firefox saknar den). Webbläsaren inte bekräftad. Kontrollera även att det inte är en gammal sparad version av sidan. |
 | B-048 | Låg | Agentens förslag | Toppen i exporterad mp3 blir −0,5 dBFS i stället för högst −1 (hela ep 6, 2026-12-26), eftersom kodningen lägger till lite. Sänk taket något för mp3. Hörs normalt inte. |
 | B-049 | Medel | Väntar på beslut | Den kvinnliga rösten försvinner i den exporterade ep 6 när båda pratar tätt eller samtidigt (användaren 2026-12-26: 18:46 och 19:43). Hon hörs bättre i originalet och i mixen utan modellen, alltså tappas hon i modellsteget. Att lägga tillbaka rösten på utpekade ställen (Tvåsteg och två starkare varianter) gav ingen påtaglig skillnad. Ny prototyp: modellen dämpar bara delvis medan någon pratar (Halv, Hög), se docs/plan.md. Tills vidare: markera stället, Adjust, Echo reduction here −50 %. |
-| B-050 | Hög | Pågår 2026-12-26, claude/clever-galileo-9fbtze | To check tar fram för många ställen som inte är något särskilt (användaren 2026-12-26, även med de nya gränserna från B-026). Mätt på utdragen, omräknat till 34 min: Fewer 53 (41 Quiet, 6 Loud, 5 Laugh), More 105. Orsak: Quiet och Loud bedöms efter nivån i inspelningen, men appen jämnar sedan ut den. I det färdiga ljudet är bara cirka 4 av Quiet-ställena mer än 8 dB under vanligt tal (17 mer än 6 dB) och 1 av Loud och Laugh mer än 6 dB över (4 mer än 5). Förslag: bedöm det färdiga ljudet. Fewer: Quiet 8 dB under, Loud och Laugh 6 dB över. More: 6 dB under, 4 dB över. Försvunnet tal och hostningar visas som förut. |
-| F-051 | Medel | Pågår 2026-12-26, claude/clever-galileo-9fbtze | "Skulle vi även kunna zooma in tidslinjen så att det går snabbare att se stället? Kan du även göra en markering, så kan man justera den själv" (användaren 2026-12-26). När ett ställe väljs i To check zoomas tidslinjen så att stället fyller ungefär en tredjedel, och det markeras. Kanterna går att dra, även på vanliga markeringar. Justering, Cut out och Make silent gäller markeringen. En knapp visar hela avsnittet igen. |
 | F-043 | Medel | Agentens förslag | Gör ljudkedjan mindre beroende av användarens egna avsnitt (fråga från användaren 2026-12-26). Fasta värden som är inställda på ep 1–2: tonkurvan per röst (EQ i mix.js) och mickarnas nivåskillnad (BIAS 1,5 dB). Gränserna för skydden i steg 2 är inställda på utdrag ur ep 1, 3, 5 och 6. Åtgärd: mät tonkurva och mickskillnad i varje inspelning, och prova hela kedjan på fritt licensierade inspelningar med andra röster, rum, mickar och antal personer. Ep 2 och 4 kan användas som kontroll, de har inte använts för inställningarna i steg 2. |
 | D-003 | Hög | Klar 2026-12-21 | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
 
@@ -38,6 +32,8 @@ Agentens förslag: F-043 (fungera bra för fler inspelningar), B-048 (toppnivå 
 
 ## Done
 
+- 2026-12-26: B-050 klar. To check bedömer Quiet, Loud och Laugh i det färdiga ljudet (`js/engine/judge.js`) i stället för i inspelningen. Fewer: Quiet minst 8 dB under vanligt tal, Loud och Laugh minst 6 dB över. More: 6 respektive 4 dB. Försvunnet tal, Bang och hostningar visas som förut. Utdragen omräknat till 34 min: Fewer från 53 till cirka 6, More från 105 till cirka 19. Räknas ut när projektet öppnas; ingen ny bearbetning behövs.
+- 2026-12-26: F-051 klar. "Skulle vi även kunna zooma in tidslinjen så att det går snabbare att se stället? Kan du även göra en markering, så kan man justera den själv" (användaren). Ett ställe som väljs i To check zoomas in (minst 6 s, annars tre gånger ställets längd) och markeras. Kanterna går att dra på alla markeringar; en justering följer med, som ett ångra-steg. Reglagen, Cut out och Make silent gäller markeringen. Show all visar hela avsnittet. Lyssna börjar 1 s före i det färdiga avsnittet, även i en flyttad del.
 - 2026-12-26: B-046 avslutad utan ändring. Användaren behåller dagens ljud: varianten Naturlig lät inte mindre metallisk och hade mer eko.
 - 2026-12-26: F-047 nekad av användaren (rösterna lite isär i stereo): kändes inte bättre, och ljudet läckte ibland mellan höger och vänster.
 - 2026-12-26: B-045 klar. Förloppsrutan har rubriken på egen rad och steg och tid på en rad under stapeln, med samma höjd hela tiden.

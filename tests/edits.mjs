@@ -66,4 +66,13 @@ const cd = [0, 1].map(() => new Float32Array(400).map((_, k) => (k >= 204 && k <
 const cs = new Float32Array(42); cs[20] = 0.5; cs[21] = 0.8; cs[22] = 0.25;
 const [cough, ...rest] = coughPlaces(cs, cd);
 assert.ok(!rest.length && Math.abs(cough.a - 10.15) < 0.01 && Math.abs(cough.b - 10.75) < 0.01 && cough.p > 0.79, JSON.stringify(cough));
+// Places to check are judged by the finished sound (B-050): quiet speech that was lifted is not listed, a part that is
+// still 12 dB down is, and so is a shout; one 7 dB down only with More
+const { judge } = await import('../js/engine/judge.js');
+{
+  const n = 48000 * 60, at = (t) => (t >= 20 && t < 22 ? 0.25 : t >= 30 && t < 32 ? 0.45 : t >= 40 && t < 41 ? 2.3 : 1), data = new Float32Array(n).map((_, i) => at(i / 48000) * Math.sin(i * 0.05));
+  const snd = { length: n, grids: { vadIn: new Float32Array(1875).fill(0.9), dn: new Float32Array(1200), G: [] }, n: { data, scale: 1, gain: 1, guard: new Float32Array(6000) } };
+  const c = (kind, a, b) => ({ kind, a, b, sev: 2 }), got = await judge(snd, [c('quiet', 10, 12), c('quiet', 20, 22), c('quiet', 30, 32), c('loud', 40, 41), c('laugh', 50, 52), c('cough', 5, 6)], { echo: 100, keep: 0, balance: 0, method: 'new' });
+  assert.deepEqual(got.map((x) => (x.sev >= 1 ? 'fewer' : x.sev >= 0 ? 'more' : '-')), ['-', 'fewer', 'more', 'fewer', '-', 'fewer']);
+}
 console.log('OK');

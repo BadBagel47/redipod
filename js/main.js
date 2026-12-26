@@ -6,6 +6,7 @@ import { renderRange, renderOriginalStereo } from './engine/mix.js';
 import { processAll, speechEnd, ENGINE_VERSION, chunkCount } from './engine/processing.js';
 import { processEcho, echoSupport, ECHO_VERSION, FIX_VERSION } from './engine/echo.js';
 import { sharedShare, earlyShare, useShared, SHARED_LINE } from './engine/shared.js';
+import { judge } from './engine/judge.js';
 import { findCoughs, COUGH_VERSION } from './engine/coughs.js';
 import { findCandidates, pickFlags, KIND_LABEL, KIND_HELP } from './engine/flags.js';
 import { measure, kBlocks, lufsOf, stereoLoudness } from './engine/measure.js';
@@ -334,7 +335,13 @@ function startEditor(file, snd, an, project) {
       onCut: cutSelection,
       onRestoreCut: restoreCut,
       onUnfold: (t) => { setFold(false); app.view.centerOn(t); },
-      onSelection: (sel) => { $('adjustSelBtn').disabled = !sel || !app.snd.ready; },
+      onSelection: (sel) => {
+        $('adjustSelBtn').disabled = !sel || !app.snd.ready;
+        const it = sel && markedItem();
+        if (!it || !overlaps(sel, placeRange(it))) app.marked = null;
+      },
+      onSelectionEdge: resizeAdj,
+      onView: (all) => { $('zoomAll').disabled = all; },
       onFlag: (key) => { openCheck(key, true); },
       onRemoveAdj: (id) => { const m = app.edits.state.adj.find((r) => r.id === id)?.mute; app.edits.removeAdj(id); toast(m ? 'Sound is back' : 'Adjustment removed', { label: 'Undo', run: undo }); },
       onMute: muteSelection,
@@ -350,6 +357,7 @@ function startEditor(file, snd, an, project) {
       adjLabel,
     });
   } else {
+    app.marked = null;
     Object.assign(app.view, { an, edits: app.edits, duration: snd.duration, selection: null, fold: false, flags: [] });
   }
   app.view.playheadOff = 0;
@@ -480,14 +488,19 @@ async function lookForCoughs(snd, signal) {
   } catch (err) { if (err.name !== 'AbortError') console.warn('Coughs could not be looked for', err); }
 }
 
-/** The To check list follows the method in use: which speech is hard to hear afterwards differs. */
-function listPlaces() {
+/** The To check list follows the method in use, and lists what stands out in the finished sound. */
+let listing = 0;
+async function listPlaces() {
   const { grids: g, n } = app.snd, used = !!(n && wantsModel());
   const vadOut = used ? n.vad.map((v, k) => (n.back[Math.min(n.back.length - 1, Math.floor(k * 3.2))] > 0.5 ? Math.max(v, g.vadIn[k] ?? 0) : v)) : g.vadOut;
-  app.cands = findCandidates(app.an, { ...g, vadOut }, app.coughs || []);
+  const run = ++listing, snd = app.snd;
+  app.listing = true;
+  app.listedFor = used;
+  const cands = await judge(snd, findCandidates(app.an, { ...g, vadOut }, app.coughs || []), { ...app.edits.state.sound, echo: 100, keep: 0, balance: 0 }, () => run !== listing || app.snd !== snd);
+  if (!cands || run !== listing || app.snd !== snd) return;
+  app.cands = cands; app.listing = false;
   app.flags = pickFlags(app.cands, checkSens());
   app.view.flags = flagViews();
-  app.listedFor = used;
   renderChecks();
 }
 
@@ -866,7 +879,7 @@ function checkRow(it) {
     row.append(ok);
   } else {
     const del = iconBtn('', `Remove adjustment at ${t}`, '<path d="M6 6l12 12M18 6L6 18"/>', it.key + ':del');
-    del.onclick = () => { app.edits.removeAdj(it.adj.id); toast('Adjustment removed', { label: 'Undo', run: undo }); };
+    del.onclick = () => { unmark(it); app.edits.removeAdj(it.adj.id); toast('Adjustment removed', { label: 'Undo', run: undo }); };
     row.append(del);
   }
   li.append(row);
@@ -908,14 +921,14 @@ function adjPanel(it) {
   const reset = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn-small', textContent: 'Reset' });
   reset.onclick = () => { if (it.adj) app.edits.removeAdj(it.adj.id); };
   const done = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn-small btn-primary', textContent: 'Done' });
-  done.onclick = () => { if (it.kind !== 'custom') app.checked.add(it.key); app.openKey = null; renderChecks(); scheduleSave(); };
+  done.onclick = () => { if (it.kind !== 'custom') app.checked.add(it.key); unmark(it); app.openKey = null; renderChecks(); scheduleSave(); };
   if (it.exact) {
     // A cough or a bang: take it out, or keep the length and make it silent
-    const finish = (text) => { app.checked.add(it.key); app.openKey = null; renderChecks(); scheduleSave(); toast(text, { label: 'Undo', run: undo }); };
+    const finish = (text) => { app.checked.add(it.key); unmark(it); app.openKey = null; renderChecks(); scheduleSave(); toast(text, { label: 'Undo', run: undo }); };
     const cut = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn-small', textContent: 'Cut out' });
-    cut.onclick = () => { app.edits.addCut(...it.exact); finish(`${it.label} cut out`); };
+    cut.onclick = () => { app.edits.addCut(...(markOf(it) || it.exact)); finish(`${it.label} cut out`); };
     const mute = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn-small', textContent: 'Make silent' });
-    mute.onclick = () => { app.edits.addMute(...it.exact); finish(`${it.label} made silent, same length`); };
+    mute.onclick = () => { app.edits.addMute(...(markOf(it) || it.exact)); finish(`${it.label} made silent, same length`); };
     act.append(cut, mute);
   }
   act.append(reset, done);
@@ -927,36 +940,62 @@ function adjPanel(it) {
 function ensureAdj(it) {
   const found = app.edits.state.adj.find((r) => r.key === it.key);
   if (found) return found.id;
+  const [a, b] = markOf(it) || [it.a, it.b];
   app.edits.live((s) => {
-    s.adj.push({ id: 'a' + Date.now().toString(36), key: it.key, a: it.a, b: it.b, level: 0, echo: 0, orig: 0 });
+    s.adj.push({ id: 'a' + Date.now().toString(36), key: it.key, a, b, level: 0, echo: 0, orig: 0 });
   });
   return app.edits.state.adj.find((r) => r.key === it.key).id;
 }
 
-function openCheck(key, scroll = false) {
+// F-051: a place that is chosen in the list is zoomed in on and marked. The marking can be changed on the waveform, and
+// what is done in the panel applies to it.
+const overlaps = ([a, b], [p, q]) => a < q && b > p;
+/** The part of the recording a place in the list is about. */
+function placeRange(it) { return it.adj ? [it.adj.a, it.adj.b] : it.exact ? [...it.exact] : [it.a, it.b]; }
+/** The marking for this place, or null when there is none. */
+function markOf(it) { return app.marked === it.key ? app.view.selection : null; }
+function markedItem() { return app.marked ? checkItems().find((x) => x.key === app.marked) : null; }
+function unmark(it) { if (markOf(it)) app.view.setSelection(null); }
+function focusPlace(it, zoom = true) {
+  const [a, b] = markOf(it) || placeRange(it);
+  if (zoom) app.view.centerOn((a + b) / 2, Math.max(6, 3 * (b - a)));
+  app.view.setSelection([a, b]);
+  app.marked = it.key;
+}
+/** The edges of an adjusted part were dragged: the adjustment follows. */
+function resizeAdj(from, to) {
+  const r = markedItem()?.adj;
+  if (!r || Math.abs(r.a - from[0]) > 0.001 || Math.abs(r.b - from[1]) > 0.001) return;
+  app.edits.commit((s) => { const x = s.adj.find((y) => y.id === r.id); if (x) [x.a, x.b] = to; });
+}
+
+function openCheck(key, scroll = false, zoom = true) {
+  if (!key && app.marked && app.marked === app.openKey) app.view.setSelection(null);
   app.openKey = key;
   renderChecks();
   if (!key) return;
   const it = checkItems().find((x) => x.key === key);
-  if (it) { app.view.centerOn((it.a + it.b) / 2); seek(it.a); }
+  if (it) { focusPlace(it, zoom); seek(app.view.selection[0]); }
   const li = $('checkList').querySelector(`li[data-key="${CSS.escape(key)}"]`);
   if (scroll && li) { li.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); li.querySelector('input, button')?.focus({ preventScroll: true }); }
 }
 
 function listenAt(it) {
-  const t = Math.max(app.edits.state.start, it.a - 1);
-  app.view.centerOn((it.a + it.b) / 2);
-  app.playhead = t;
-  playFrom(t);
+  focusPlace(it);
+  // One second before, as the episode is heard: what comes before may be a silence or a moved part
+  const { t, off } = app.edits.whereIs(Math.max(0, keptPosition(app.view.selection[0]) - 1));
+  app.playhead = t; app.playheadOff = off;
+  playFrom(t, off);
 }
 
 function adjustSelection() {
   const sel = app.view.selection;
   if (!sel || !app.snd?.ready) return;
+  // The marking belongs to a place in the list: adjust that place
+  if (markedItem()) { openCheck(app.marked, true, false); return; }
   const key = 'sel-' + Date.now().toString(36);
   app.edits.addAdj({ key, a: sel[0], b: sel[1] });
-  app.view.setSelection(null);
-  openCheck(key, true);
+  openCheck(key, true, false);
 }
 
 // ------------------------------------------------------------------ editor
@@ -1428,6 +1467,8 @@ function markSelection(which) {
   app.markIn = null;
 }
 
+function showAll() { app.view.centerOn(app.duration / 2, Infinity); }
+
 /** Run a shortcut's action. Returns false when it did nothing, so the browser can use the key. */
 function runAction(id) {
   const ready = app.snd?.ready;
@@ -1457,7 +1498,7 @@ function runAction(id) {
     case 'redo': redo(); break;
     case 'zoomIn': app.view.zoom(2); break;
     case 'zoomOut': app.view.zoom(0.5); break;
-    case 'zoomAll': app.view.centerOn(app.duration / 2, Infinity); break;
+    case 'zoomAll': showAll(); break;
     case 'help': openKeys(); break;
     default: return false;
   }
@@ -1467,7 +1508,7 @@ function runAction(id) {
 const TIPS = {
   playBtn: ['play', 'Play or pause'], setStartBtn: ['setStart', 'Set start here'], setEndBtn: ['setEnd', 'Set end here'],
   findStartBtn: ['findStart', 'Find where the episode starts'], findEndBtn: ['findEnd', 'Find where the talk ends'], addGapBtn: ['gap', 'Insert silence at the playhead'],
-  zoomIn: ['zoomIn', 'Zoom in'], zoomOut: ['zoomOut', 'Zoom out'], undoBtn: ['undo', 'Undo'], redoBtn: ['redo', 'Redo'],
+  zoomIn: ['zoomIn', 'Zoom in'], zoomOut: ['zoomOut', 'Zoom out'], zoomAll: ['zoomAll', 'Show the whole episode'], undoBtn: ['undo', 'Undo'], redoBtn: ['redo', 'Redo'],
   modeOriginal: ['compare', 'Original'], modeProcessed: ['compare', 'Processed'],
 };
 
@@ -1646,6 +1687,7 @@ function bind() {
   $('playBtn').addEventListener('click', togglePlay);
   $('zoomIn').addEventListener('click', () => app.view.zoom(2));
   $('zoomOut').addEventListener('click', () => app.view.zoom(0.5));
+  $('zoomAll').addEventListener('click', showAll);
   $('cutsShow').addEventListener('click', () => setFold(false));
   $('cutsFold').addEventListener('click', () => setFold(true));
   $('undoBtn').addEventListener('click', undo);

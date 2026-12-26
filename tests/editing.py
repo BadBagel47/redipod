@@ -84,14 +84,39 @@ def main():
         assert rms[0] == 0 and rms[1] > 1e-3 and rms[2] > 1e-3, rms
         assert 'Silenced' in page.inner_text('#editsList') and page.locator('#checkList .k:has-text("Your selection")').count() == 0
         # F-040: a cough in the list can be cut out or made silent (this recording has none, so one is put in)
-        page.wait_for_function('Array.isArray(redipod.coughs)', timeout=60000)
+        page.wait_for_function('Array.isArray(redipod.coughs) && !redipod.listing', timeout=60000)
         assert page.evaluate('redipod.coughs.length') == 0, page.evaluate('redipod.coughs')
         page.evaluate("redipod.cands.push({ kind: 'cough', a: 28, b: 28.4, exact: [28, 28.4], sev: 2 })")
         page.click('#sensMore'); page.click('#sensFewer')
         page.click('#checkList li:has-text("Cough") button[aria-label*="djust"]'); page.wait_for_timeout(200); page.screenshot(path=os.path.join(tmp, 'cough.png'))
+        # F-051: the place is zoomed in on and marked, and a dragged edge changes what is made silent
+        view = lambda: page.evaluate('(() => { const v = redipod.view; return { sel: v.selection, span: v.viewEnd - v.viewStart, mid: (v.viewEnd + v.viewStart) / 2 }; })()')
+        def edge(i, dx, touch_y=60):   # drag an edge of the marking dx pixels; returns seconds moved
+            r = page.locator('#waveWrap').bounding_box(); x = r['x'] + page.evaluate(f'redipod.view.selX()[{i}]'); y = r['y'] + touch_y
+            page.mouse.move(x, y); page.mouse.down(); page.mouse.move(x + dx, y, steps=6); page.mouse.up(); return dx / r['width'] * view()['span']
+        v = view(); assert v['sel'] == [28, 28.4] and abs(v['span'] - 6) < 0.01 and abs(v['mid'] - page.evaluate('redipod.view.toAxis(28.2)')) < 0.01, v
+        page.evaluate('window.scrollTo(0, 0)'); moved = edge(1, 60); sel = view()['sel']
+        assert sel[0] == 28 and abs(sel[1] - 28.4 - moved) < 0.02, (sel, moved)
         n = len(st()['adj']); page.click('.adj-panel button:has-text("Make silent")')
-        assert len(st()['adj']) == n + 1 and [st()['adj'][-1][k] for k in 'ab'] == [28, 28.4], st()['adj']
+        assert len(st()['adj']) == n + 1 and [st()['adj'][-1][k] for k in 'ab'] == sel, st()['adj']
+        assert view()['sel'] is None
         page.keyboard.press('Control+z')
+        # An adjustment follows the edges, one undo step
+        page.click('#checkList li:has-text("Cough") button[aria-label*="djust"]')
+        page.locator('.adj-panel input[type=range]').first.evaluate("(e) => { e.value = -3; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }")
+        page.evaluate('window.scrollTo(0, 0)'); moved = edge(0, -50); r = st()['adj'][-1]
+        assert r['level'] == -3 and r['b'] == 28.4 and abs(r["a"] - 28 - moved) < 0.02 and view()['sel'] == [r['a'], r['b']], (r, moved, view())
+        page.wait_for_timeout(200); page.screenshot(path=os.path.join(tmp, 'place.png'))
+        page.keyboard.press('Control+z'); assert [st()['adj'][-1][k] for k in 'ab'] == [28, 28.4], st()['adj']
+        page.keyboard.press('Control+z'); assert len(st()['adj']) == n
+        # Listening zooms and marks too, Adjust on the marking opens the place, and Show all goes back
+        page.click('.adj-panel button:has-text("Reset")'); page.click('#checkList li:has-text("Cough") button[aria-label*="djust"]'); assert view()['sel'] is None
+        page.click('#zoomAll'); page.wait_for_function("document.querySelector('#zoomAll').disabled"); assert view()['span'] > 30
+        page.click('#checkList li:has-text("Cough") button[aria-label^="Listen"]'); page.wait_for_timeout(300)
+        assert view()['sel'] == [28, 28.4] and abs(view()['span'] - 6) < 0.01 and page.is_enabled('#zoomAll'), view()
+        page.evaluate('redipod.player.stop()'); page.click('.chip-sel button:has-text("Adjust")')
+        assert page.locator('#checkList li.open:has-text("Cough")').count() == 1 and len(st()['adj']) == n
+        page.click('#checkList li:has-text("Cough") button[aria-label*="djust"]')
         page.click('#checkList li:has-text("Cough") button[aria-label*="djust"]'); page.click('.adj-panel button:has-text("Cut out")')
         assert [28, 28.4] in st()['cuts']; page.keyboard.press('Control+z'); assert abs(kept() - before) < 0.001
         # Shorten pauses, restore them
@@ -119,6 +144,8 @@ def main():
         # A drag across the border of the moved part stays inside it
         page.mouse.move(*at(31)); page.mouse.down(); page.mouse.move(*at(31, 300), steps=6); page.mouse.up()
         sel = page.evaluate('redipod.view.selection'); assert abs(sel[1] - mv[0]['b']) < 0.01, sel
+        edge(1, 200); assert view()['sel'] == sel, view()   # and so does a dragged edge
+        edge(0, 200); now = view()['sel']; assert now is None or now[1] <= sel[1] + 0.001, now
         page.keyboard.press('Escape')
         # Playback passes both joins, and the arrows step in the finished episode
         page.evaluate('redipod.player.stop()'); page.mouse.click(*at(9.2)); seen = []
@@ -154,6 +181,10 @@ def main():
         page.reload(); page.click('#projectList li .btn-small'); page.wait_for_selector('#editorView:not([hidden])', timeout=60000)
         assert abs(kept() - want) < 0.02 and len(st()['gaps']) == 1 and len(st()['moves']) == 1
         page.set_viewport_size({'width': 390, 'height': 844}); page.wait_for_timeout(500); page.screenshot(path=os.path.join(tmp, 'phone.png'), full_page=True)
+        page.mouse.move(*at(30)); page.mouse.down(); page.mouse.move(*at(36), steps=6); page.mouse.up(); page.click('#adjustSelBtn'); page.click('#checkList li.open button[aria-label^="Listen"]')
+        page.wait_for_timeout(300); v = view(); x = page.evaluate('redipod.view.toAxis(redipod.playhead, redipod.playheadOff || 0)')
+        assert abs(v['span'] - 3 * (v['sel'][1] - v['sel'][0])) < 0.1 and x < v['mid'] and v['mid'] - x < v['span'] / 2, (v, x)   # heard from just before, also in a moved part
+        page.evaluate('redipod.player.stop(); window.scrollTo(0, 0)'); page.wait_for_timeout(200); page.screenshot(path=os.path.join(tmp, 'phone-place.png'))
         assert page.evaluate('document.documentElement.scrollWidth') <= 390
         b.close()
     assert not errors, errors

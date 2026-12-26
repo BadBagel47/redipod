@@ -2,7 +2,7 @@
 import { RATE, BIN } from './audio.js';
 import { fmtTime } from './edits.js';
 
-const HANDLE_HIT = 12;
+const HANDLE_HIT = 12, TOUCH_HIT = 22;
 const MIN_SPAN = 2;
 
 export class WaveView {
@@ -175,6 +175,16 @@ export class WaveView {
     this.draw();
     this.hooks.onSelection?.(this.selection);
   }
+  /** Pixels of the selection's two edges. */
+  selX() { return [this.timeToX(this.selection[0]), this.axisToX(this.toAxisEnd(this.selection[1]))]; }
+  /** The selection when one edge (0 or 1) is dragged to pixel x. It stays within a stretch that is whole in the recording. */
+  dragEdge([a, b], edge, x) {
+    const { runs } = this.spans(), fixed = edge ? a : b;
+    const i = runs.findIndex(([s, e]) => (edge ? fixed >= s && fixed < e : fixed > s && fixed <= e)), run = runs[i];
+    if (!run) return [a, b];
+    const p = this.at(this.xToAxis(x)), t = p.run === i ? p.t : p.run < i ? run[0] : run[1];
+    return [Math.min(fixed, t), Math.max(fixed, t)];
+  }
 
   // ------------------------------------------------------------ drawing
   sizeCanvas(c, w, h) {
@@ -201,10 +211,13 @@ export class WaveView {
     if (this.pending) return;
     this.pending = requestAnimationFrame(() => { this.pending = 0; this.paint(); });
   }
+  /** The whole episode is in view. */
+  showsAll() { return this.viewStart < 1e-6 && this.viewEnd > this.axisLength() - 1e-3; }
 
   paint() {
     const w = this.wrap.clientWidth, h = this.wrap.clientHeight;
     if (!w || !h) return;
+    this.hooks.onView?.(this.showsAll());
     const g = this.sizeCanvas(this.canvas, w, h);
     g.clearRect(0, 0, w, h);
     const { peakL, peakR, voiceBias, stereo } = this.an;
@@ -285,6 +298,11 @@ export class WaveView {
       g.fillStyle = this.col.accent; g.globalAlpha = 0.18; g.fillRect(a, 0, b - a, h); g.globalAlpha = 1;
       g.fillRect(a - 1, 0, 2, h); g.fillRect(b - 1, 0, 2, h);
     }
+    if (this.selection) for (const x of this.selX()) {
+      if (x < -4 || x > w + 4) continue;
+      g.fillStyle = this.col.accent;
+      g.beginPath(); g.roundRect(x - 4, mid - 15, 8, 30, 4); g.fill();
+    }
     // Trim handles
     g.fillStyle = this.col.accent;
     for (const x of [xs, xe]) {
@@ -364,7 +382,7 @@ export class WaveView {
       chip.querySelector('button').onclick = () => this.hooks.onRemoveAdj(r.id);
       chip.querySelector('button').setAttribute('aria-label', `Remove ${r.mute ? 'silenced part' : 'adjustment'} at ${fmtTime(r.a)}`);
       place(chip, a, 160);
-      chip.style.top = 'auto'; chip.style.bottom = '40px';
+      chip.style.top = 'auto'; chip.style.bottom = '50px';
     }
     for (const f of this.flags) {
       const x = this.timeToX(f.a + 0.3);
@@ -457,11 +475,17 @@ export class WaveView {
   // ------------------------------------------------------------ interaction
   dragValue(kind) { return this.drag && this.drag.kind === kind ? this.drag.value : null; }
 
-  hitHandle(x) {
+  hitHandle(x, touch = false) {
     const xs = this.timeToX(this.edits.state.start), xe = this.axisToX(this.toAxisEnd(this.edits.state.end));
     for (const b of this.blocks()) {
       const [a, e] = this.blockX(b);
       if (x >= Math.max(a + 2, e - HANDLE_HIT) && x <= e + (b.id === 'tail' ? HANDLE_HIT : 4)) return `block:${b.id}`;
+    }
+    const trim = Math.min(Math.abs(x - xs), Math.abs(x - xe));
+    if (this.selection) {
+      const [a, b] = this.selX(), da = Math.abs(x - a), db = Math.abs(x - b), d = Math.min(da, db);
+      // Where a trim handle is in the same place, the side inside the selection is the selection's
+      if (d <= (touch ? TOUCH_HIT : HANDLE_HIT) && (d < trim || (d === trim && x > a && x < b))) return da < db || (da === db && x < a) ? 'sel:0' : 'sel:1';
     }
     if (Math.abs(x - xe) <= HANDLE_HIT) return 'end';
     if (Math.abs(x - xs) <= HANDLE_HIT) return 'start';
@@ -479,11 +503,14 @@ export class WaveView {
     el.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || e.target.closest('button')) return;
       if (this.placing) { e.preventDefault(); const p = this.at(this.xToAxis(localX(e))); this.hooks.onPlace(p.t); return; }
-      const x = localX(e), handle = this.hitHandle(x);
+      const x = localX(e), handle = this.hitHandle(x, e.pointerType === 'touch');
       el.setPointerCapture(e.pointerId);
       if (handle?.startsWith('block:')) {
         const id = handle.slice(6), p = this.spans().find((s) => s.block?.id === id);
         this.drag = { kind: 'block', id, x0: x, len0: p.len, all: this.viewStart < 1e-6 && this.viewEnd > this.spans().total - 1e-3, scale: (this.viewEnd - this.viewStart) / el.clientWidth };
+      } else if (handle?.startsWith('sel:')) {
+        const edge = Number(handle.slice(4));
+        this.drag = { kind: 'edge', edge, sel0: this.selection, grab: x - this.selX()[edge], x0: x, moved: false };
       } else {
         this.drag = handle
           ? { kind: handle, value: this.xToTime(x), x0: x }
@@ -502,6 +529,10 @@ export class WaveView {
         const p = this.at(this.xToAxis(x)), run = this.spans().runs[d.place.run];
         const t = p.run === d.place.run ? p.t : p.run < d.place.run ? run[0] : run[1];
         this.selection = [Math.min(d.anchor, t), Math.max(d.anchor, t)];
+      } else if (d.kind === 'edge') {
+        if (!d.moved && Math.abs(x - d.x0) < 2) return;
+        d.moved = true;
+        this.selection = this.dragEdge(d.sel0, d.edge, x - d.grab);
       } else if (d.kind === 'block') {
         if (Math.abs(x - d.x0) < 2 && !d.moved) return;
         d.moved = true;
@@ -518,6 +549,12 @@ export class WaveView {
       if (d.kind === 'select') {
         if (!d.moved) { this.setSelection(null); this.hooks.onSeek(d.anchor, d.place.off); }
         else this.setSelection(this.selection);
+      } else if (d.kind === 'edge') {
+        if (!d.moved) { const p = this.at(this.xToAxis(d.x0)); this.hooks.onSeek(p.t, p.off); }
+        else {
+          this.setSelection(this.selection);
+          if (this.selection) this.hooks.onSelectionEdge?.(d.sel0, this.selection);
+        }
       } else if (d.kind === 'block') { this.hooks.onGapDone(); if (d.all) this.centerOn(0, Infinity); }
       else if (d.kind === 'start') this.hooks.onTrim('start', d.value);
       else if (d.kind === 'end') this.hooks.onTrim('end', d.value);

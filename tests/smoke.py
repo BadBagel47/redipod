@@ -121,6 +121,7 @@ def main():
             assert page.evaluate(f'redipod.checked.has({json.dumps(key)})'), 'C did not tick'
             page.keyboard.press('c'); page.keyboard.press(' ')
         # F-025: Fewer lists only clear cases, More adds the borderline ones; a tick survives the switch
+        page.wait_for_function('Array.isArray(redipod.coughs) && !redipod.listing', timeout=120000)
         page.evaluate("""redipod.cands = [{kind:'quiet',a:10,b:11,sev:0.5},{kind:'loud',a:11.5,b:12,sev:1.4},
             {kind:'bang',a:50,b:51,sev:2},{kind:'laugh',a:60,b:62,sev:0.2}]""")
         page.click('#sensFewer')

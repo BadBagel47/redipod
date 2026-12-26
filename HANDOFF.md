@@ -11,6 +11,7 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 
 ## Nuläge
 
+- 2026-12-26: To check visar mycket färre ställen, bedömda i det färdiga ljudet (B-050, `judge.js`). Ett valt ställe zoomas in och markeras, och markeringens kanter går att dra (F-051, `focusPlace` i main.js, `dragEdge` i wave.js).
 - 2026-12-26: Sektioner kan flyttas (F-037). Ordningen räknas fram av `Edits.order()` ur `state.moves`; tidslinjen ritas i den ordningen (`WaveView.spans()`).
 - 2026-12-26: Mindre eko i ekiga inspelningar (B-042), steg 2 uppdelat på processor och grafikdel (F-033, `echo-cpu.js` och `echo-worker.js`), hostningar i To check (F-040), spardialog före export (F-041).
 - 2026-12-26: Nya redigeringsverktyg: Find start, Find end, tystnad i tidslinjen (även slutet), Shorten pauses, tysta en markering, varning för mickplacering. Redigeringslistan bygger på `Edits.timeline()`, en lista av bitar i ordning, som förberedelse för att flytta sektioner (F-037). Snabba tester: tests/edits.mjs och tests/editing.py.
@@ -29,7 +30,8 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 ## Nästa steg
 
 1. Användaren provar på sin Mac: Episod 6 med mindre eko (B-042, ingen ny körning av steg 2 behövs), tiden för steg 2 i ett nytt avsnitt (F-033, var cirka 15 min för 34 min), hostningar (slutet av Episod 5 utlovat som test) och redigeringsverktygen. Sedan beslut om valet Previous ska tas bort.
-3. F-025/B-026: användaren rapporterar antal per sort med Fewer och More för Episod 1; justera gränserna efter det.
+2. Beslut om B-049 (den kvinnliga rösten försvinner ibland i ep 6): rekommendationen är att inte ändra appen utan justera ställena för hand.
+3. B-050: användaren säger om antalet ställen i To check är lagom. Gränserna finns i `js/engine/judge.js`.
 4. Användaren provar appen på sin Mac: tid för bearbetning, minne, sparad bearbetning.
 
 ## Decisions
