@@ -5,7 +5,10 @@ Bakgrund och ljudkrav: [docs/plan.md](docs/plan.md)
 
 ## Proposed runs
 
-Inga grupper just nu.
+Prioriterat för: det som syns.
+
+- **A** – standardmodell, medel – Lugnare förloppsruta
+  - B-045 – Rubrik, stapel och en rad med steg och tid under, som inte hoppar
 
 Agentens förslag: F-043 (fungera bra för fler inspelningar)
 
@@ -16,6 +19,7 @@ Agentens förslag: F-043 (fungera bra för fler inspelningar)
 | D-001 | Hög | Pågår 2026-12-20, claude/sound-test | Välj metoder för eko, läckage och nivåer. Kontrollera licens för både kod och modellvikter (gratis, kommersiellt bruk, får spridas vidare). Bygg ett testflöde och prova det på fritt licensierat tal. |
 | D-002 | Hög | Pågår 2026-12-20, väntar på lyssning | Ljudtest på riktigt material enligt docs/plan.md. |
 | B-044 | Medel | Öppen, väntar på svar | Spardialogen kommer inte direkt när användaren trycker på Export (2026-12-26, F-041). Trolig orsak: webbläsaren saknar showSaveFilePicker (Brave har den avstängd som standard; Safari och Firefox saknar den). Webbläsaren inte bekräftad. Kontrollera även att det inte är en gammal sparad version av sidan. |
+| B-045 | Medel | Öppen | Förloppsrutan i To check hoppar (användaren 2026-12-26, skärmbild): rubriken "Preparing studio sound, step 2 of 2" delar rad med tiden till höger och bryts på tre rader, och radbrytningen ändras när tiden ändras. Snygga upp layouten: rubriken ensam på en rad, steg till vänster och procent och tid till höger under stapeln, med plats som inte ändras. |
 | F-043 | Medel | Agentens förslag | Gör ljudkedjan mindre beroende av användarens egna avsnitt (fråga från användaren 2026-12-26). Fasta värden som är inställda på ep 1–2: tonkurvan per röst (EQ i mix.js) och mickarnas nivåskillnad (BIAS 1,5 dB). Gränserna för skydden i steg 2 är inställda på utdrag ur ep 1, 3, 5 och 6. Åtgärd: mät tonkurva och mickskillnad i varje inspelning, och prova hela kedjan på fritt licensierade inspelningar med andra röster, rum, mickar och antal personer. Ep 2 och 4 kan användas som kontroll, de har inte använts för inställningarna i steg 2. |
 | D-003 | Hög | Klar 2026-12-21 | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
 
