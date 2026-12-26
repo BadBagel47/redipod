@@ -9,6 +9,7 @@ Prioriterat för: mindre eko i alla avsnitt.
 
 - **A** – stark modell, hög – Ny ekoborttagning för alla avsnitt
   - F-032 – NVIDIA-modellen ersätter dagens AI-steg, med skrattskydd, förlopp och dagens metod som reserv
+  - I F-032 ingår dagens skydd (skratt, s-ljud, svagt tal, musik) och, som agentens förslag till användaren 2026-12-26, två nya: svagt tal som modellen tar bort läggs tillbaka, och samma sak när båda pratar samtidigt
   - B-029 – Rätt mickblandning och nivåer när mickarna hör båda rösterna, som i Episod 6
   - Fråga: Ska dagens metod finnas kvar som ett val under Advanced? Rekommendation: ja, tills användaren har exporterat ett helt avsnitt med den nya.
   - Kräver användarens ja till att köra koden från re-use-demo (GitHub) i agentens molnmiljö; miljön stoppade det 2026-12-26.
