@@ -33,7 +33,7 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 
 1. Användaren provar på sin Mac: Episod 6 med mindre eko (B-042, ingen ny körning av steg 2 behövs), tiden för steg 2 i ett nytt avsnitt (F-033, var cirka 15 min för 34 min), hostningar (slutet av Episod 5 utlovat som test) och redigeringsverktygen. Sedan beslut om valet Previous ska tas bort.
 2. B-044: testa spardialogen vid Export i Brave.
-3. B-050: användaren har svarat om Quiet och Loud (2026-12-27: "Tycker inte riktigt att de varningar om högt/lågt känns fel"), oklart om de stämmer eller inte; frågan är ställd. Gränserna finns i `js/engine/judge.js`.
+3. B-050: användaren tyckte att de utpekade Quiet- och Loud-ställena inte behövde åtgärdas (2026-12-27), försvunna röster är större fel. Fortsätter i B-059 och F-054.
 4. Användaren provar appen på sin Mac: tid för bearbetning, minne, sparad bearbetning.
 
 ## Decisions

@@ -17,6 +17,8 @@ Prioriterat för: det användaren senast bad om
   - Fråga (F-058): Vilken tid ska tidskoden gälla? Rekommendation: det färdiga avsnittets tid, samma som klockan vid Play och den exporterade filen.
 - **B** – stark modell, hög nivå – Röster som dämpas av misstag
   - F-054 – En egen sort i To check för ställen där en röst försvinner, i avsnitt där båda mickarna hör båda rösterna; ställen nära varandra slås ihop
+  - B-059 – Visa Quiet, Loud och Laugh bara i More, så att Fewer visar det som verkligen behöver åtgärdas
+  - Fråga (B-059): Ska de tre sorterna flyttas till More eller tas bort helt? Rekommendation: flyttas till More.
 
 Agentens förslag: F-043 (fungera bra för fler inspelningar)
 
@@ -30,6 +32,7 @@ Agentens förslag: F-043 (fungera bra för fler inspelningar)
 | F-056 | Medel | Öppen, väntar på go-ahead | "Och välja att endast spela markerad adjustment" (användaren 2026-12-27). I dag spelar Listen från 1 s före och fortsätter. |
 | F-057 | Medel | Öppen, väntar på go-ahead | "När jag gör en ajdustment vore det bra om kontrollerna fanns närmare markeringen, nu ligger de i spalten till höger" (användaren 2026-12-27). Panelen (`adjPanel`) ligger i To check-listan. |
 | F-058 | Medel | Öppen, väntar på go-ahead | "Jag skulle vilja kunna ställa hvuudet vid en vald tidskod" (användaren 2026-12-27). Klicka på klockan och skriv t.ex. 19:43. Klockan visar det färdiga avsnittets tid (`keptPosition`), men linjalen och To check visar inspelningens tid, så de skiljer sig när något är klippt i början. `Edits.whereIs()` räknar om. |
+| B-059 | Medel | Öppen, väntar på go-ahead | Quiet och Loud i To check pekar ut ställen som inte behöver åtgärdas (användaren 2026-12-27 om B-050: "var inga direkta fel som jag tyckte behövde åtgärdas. De som du hittat här är större fel", om försvunna röster i F-054). Förslag: Fewer visar försvunna röster, tal som försvinner helt, hostningar och Bang; Quiet, Loud och Laugh visas bara i More. |
 | F-043 | Medel | Agentens förslag | Gör ljudkedjan mindre beroende av användarens egna avsnitt (fråga från användaren 2026-12-26). Fasta värden som är inställda på ep 1–2: tonkurvan per röst (EQ i mix.js) och mickarnas nivåskillnad (BIAS 1,5 dB). Gränserna för skydden i steg 2 är inställda på utdrag ur ep 1, 3, 5 och 6. Åtgärd: mät tonkurva och mickskillnad i varje inspelning, och prova hela kedjan på fritt licensierade inspelningar med andra röster, rum, mickar och antal personer. Ep 2 och 4 kan användas som kontroll, de har inte använts för inställningarna i steg 2. |
 | D-003 | Hög | Klar 2026-12-21 | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
 
