@@ -7,7 +7,7 @@ Bakgrund och ljudkrav: [docs/plan.md](docs/plan.md)
 
 Inga grupper väntar.
 
-Agentens förslag: F-043 (fungera bra för fler inspelningar), B-048 (toppnivå i mp3)
+Agentens förslag: F-043 (fungera bra för fler inspelningar), B-048 (toppnivå i mp3), F-052 (städa gamla brancher automatiskt)
 
 ## Open
 
@@ -19,6 +19,7 @@ Agentens förslag: F-043 (fungera bra för fler inspelningar), B-048 (toppnivå 
 | B-048 | Låg | Agentens förslag | Toppen i exporterad mp3 blir −0,5 dBFS i stället för högst −1 (hela ep 6, 2026-12-26), eftersom kodningen lägger till lite. Sänk taket något för mp3. Hörs normalt inte. |
 | B-049 | Medel | Väntar på beslut | Den kvinnliga rösten försvinner i den exporterade ep 6 när båda pratar tätt eller samtidigt (användaren 2026-12-26: 18:46 och 19:43). Hon hörs bättre i originalet och i mixen utan modellen, alltså tappas hon i modellsteget. Att lägga tillbaka rösten på utpekade ställen (Tvåsteg och två starkare varianter) gav ingen påtaglig skillnad. Ny prototyp: modellen dämpar bara delvis medan någon pratar (Halv, Hög), se docs/plan.md. Tills vidare: markera stället, Adjust, Echo reduction here −50 %. |
 | F-043 | Medel | Agentens förslag | Gör ljudkedjan mindre beroende av användarens egna avsnitt (fråga från användaren 2026-12-26). Fasta värden som är inställda på ep 1–2: tonkurvan per röst (EQ i mix.js) och mickarnas nivåskillnad (BIAS 1,5 dB). Gränserna för skydden i steg 2 är inställda på utdrag ur ep 1, 3, 5 och 6. Åtgärd: mät tonkurva och mickskillnad i varje inspelning, och prova hela kedjan på fritt licensierade inspelningar med andra röster, rum, mickar och antal personer. Ep 2 och 4 kan användas som kontroll, de har inte använts för inställningarna i steg 2. |
+| F-052 | Låg | Agentens förslag | Städa gamla arbetsbrancher automatiskt med arbetsflödet archive-branches.yml från agent-rules, eftersom agentens miljö inte får ta bort brancher (2026-12-27). |
 | D-003 | Hög | Klar 2026-12-21 | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
 
 ## Parkerat
