@@ -30,7 +30,7 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 ## Nästa steg
 
 1. Användaren provar på sin Mac: Episod 6 med mindre eko (B-042, ingen ny körning av steg 2 behövs), tiden för steg 2 i ett nytt avsnitt (F-033, var cirka 15 min för 34 min), hostningar (slutet av Episod 5 utlovat som test) och redigeringsverktygen. Sedan beslut om valet Previous ska tas bort.
-2. Beslut om B-049 (den kvinnliga rösten försvinner ibland i ep 6): rekommendationen är att inte ändra appen utan justera ställena för hand.
+2. B-044: testa spardialogen vid Export i Brave.
 3. B-050: användaren säger om antalet ställen i To check är lagom. Gränserna finns i `js/engine/judge.js`.
 4. Användaren provar appen på sin Mac: tid för bearbetning, minne, sparad bearbetning.
 
@@ -57,6 +57,7 @@ Användarens beslut 2026-12-20:
 - Ekoborttagning (2026-12-26, F-032): NVIDIA RE-USE för alla avsnitt, alltid med skrattskydd. Generativa modeller som återskapar rösten (vibr) används inte, de låter robotaktiga.
 - Början och slutet klipps med knappar som användaren trycker på, inte automatiskt (2026-12-26, F-034).
 - Ljudet är klart som det är (2026-12-26): NVIDIA-modellen med skydd och ekorättning (varianten Mjukare), i mono. Stereo med rösterna isär och den utjämnade varianten Naturlig är provade och bortvalda.
+- Röst som ibland försvinner i ep 6 (B-049): appen ändras inte, ställena justeras för hand. Får tas upp igen om det behövs (användarens beslut 2026-12-27).
 - Export ger bara studioljudet, aldrig originalet. Trycker man Export innan bearbetningen är klar väntar exporten och körs när den är klar (användarens beslut 2026-12-25, B-027).
 - Förval och projekt sparas i webbläsaren utan cookie-ruta, eftersom inget lämnar datorn (användarens beslut 2026-12-21).
 
