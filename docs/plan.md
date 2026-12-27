@@ -295,3 +295,12 @@ Provat på 18 s ur ep 6 (34–52 s i utdraget), genom appens mix med 10 % zs kva
 - Användaren (2026-12-26): den kvinnliga rösten är starkare både i Original och i mixen utan modellen. Hon tappas alltså i modellsteget. Det borttagna är i median bara 2,7 dB svagare än det som behålls i hela biten, och 18:46 avviker inte från resten, så ställena går inte att hitta säkert med det måttet.
 - Ny prototyp: modellen fullt ut i pauser och ordslut, men medan någon pratar blandas en del av det borttagna in igen (Halv 50 %, Hög 80 %). Styrs av modellens egen nivå (12 till 4 dB under 70:e percentilen), stänger på cirka 30 ms. Fall efter ord 1–4 kHz på 100 ms: nu −19,8 dB, Halv −17,2, Hög −16,4, utan modellen −14,8. Klipp: mindre-borttaget.mp3. Väntar på lyssning.
 - Användaren om Halv och Hög: rösten försvinner inte lika mycket, men det blir mer eko. Ingen variant ger båda. Rekommendation: ingen ändring för hela avsnittet, rätta enstaka ställen med Echo reduction here, eller dra ner Echo reduction till cirka 75 % om det gäller många.
+
+### Hitta försvunna röster (F-054), 2026-12-27
+
+- Material: originalbiten av ep 6 genom steg 1 i appen, mot samma bit ur den exporterade filen (exakt lika lång förskjutning hela vägen). Inget ändrat i appen.
+- Tonhöjden på det borttagna räcker inte: rösterna överlappar i tonhöjd (cirka 120–290 Hz) och 19:43 hamnar på plats 50–65, 18:46 inte alls.
+- Riktning fungerar bättre: rösterna når mickarna med tydligt olika fördröjning (1 och 25 sampel vid 48 kHz), så varje frekvens kan räknas till en person. Mått: hur mycket av en persons röst som är borta (minst 2,5–5,5 dB under normal nivå) medan den är minst nästan lika stark som vanligt, summerat över 1 s.
+- Resultat: 19:43 på plats 9 av 12,5 min. 18:46 på plats 65, hittas alltså inte (rösten är bara borta i korta stunder om cirka 0,2 s). 24 ställen över 0,3 och 15 över 0,4 på 12,5 min.
+- De tolv tydligaste (tid i den färdiga filen): 16:08, 19:04, 19:43, 19:53, 20:05, 20:56, 20:58, 21:11, 21:26, 23:22, 24:42, 26:33. Klipp utan modellen och nu: forsvunna-roster.mp3. Väntar på lyssning; hur många som är skratt eller eko är inte känt.
+- Avsnitt med en mick per person (ep 1–5) behöver ett eget mått, nivåskillnaden mellan mickarna i stället för fördröjningen. Inte provat.
