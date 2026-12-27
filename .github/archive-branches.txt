@@ -1,0 +1,3 @@
+# Finished work branches to remove, one per line (F-052, .github/workflows/archive-branches.yml).
+# A branch fully in main is deleted; any other is first tagged as archive/<branch>.
+claude/fervent-maxwell-fh84lo

@@ -77,7 +77,7 @@ Användarens beslut 2026-12-20:
 ## Miljö
 
 - 2026-12-20: Agenten kan pusha till main. GitHub nås bara för anslutna repon, inte konto-övergripande.
-- 2026-12-27: Agenten kan inte ta bort brancher (GitHub svarar 403). claude/fervent-maxwell-fh84lo är helt inne i main och kan tas bort, se F-052.
+- 2026-12-27: Agenten kan inte ta bort brancher själv (GitHub svarar 403). Skriv dem i .github/archive-branches.txt och pusha till main först; arbetsflödet archive-branches.yml tar bort dem (F-052). claude/sound-test ska behållas.
 
 ## Documentation map
 
