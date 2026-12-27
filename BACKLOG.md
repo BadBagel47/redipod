@@ -5,7 +5,11 @@ Bakgrund och ljudkrav: [docs/plan.md](docs/plan.md)
 
 ## Proposed runs
 
-Inga grupper väntar.
+Prioriterat för: det användaren senast bad om
+
+- **A** – stark modell, hög nivå – Röster som dämpas av misstag – väntar på svar
+  - F-054 – Prova om ställena går att hitta säkert; i så fall en egen sort i To check
+  - Fråga: Kan användaren ge filerna för ep 6 igen (originalbiten och den exporterade filen)? Utan dem går träffsäkerheten inte att mäta före publicering.
 
 Agentens förslag: F-043 (fungera bra för fler inspelningar)
 
@@ -14,6 +18,7 @@ Agentens förslag: F-043 (fungera bra för fler inspelningar)
 | ID | Prioritet | Status | Beskrivning |
 |---|---|---|---|
 | B-044 | Medel | Öppen, väntar på test i Brave | Spardialogen kommer inte direkt när användaren trycker på Export (2026-12-26, F-041). Trolig orsak: webbläsaren saknar showSaveFilePicker (Brave har den avstängd som standard; Safari och Firefox saknar den). Ska testas med Brave (användaren 2026-12-27). Test: Export som vanligt, sedan igen med brave://flags/#file-system-access-api på Enabled och Brave omstartad. Kontrollera även att det inte är en gammal sparad version av sidan. |
+| F-054 | Medel | Öppen, väntar på svar | Ställen där en röst dämpas av misstag finns inte i To check (användaren 2026-12-27: "Ställen som vi tittat på där rösterna dämpas av misstag finns dock inte med där. Går det, eller är det svårt att urskilja?"), t.ex. 18:46 och 19:43 i ep 6 (B-049). I dag hittas bara tal som försvinner helt (`vadIn` hög, `vadOut` låg i flags.js); när den andra rösten fortsätter märks inget. Hål i spektrum räcker inte: 120 ställen över 6 dB på 12,5 min, och 18:46 avviker inte från resten. Ny idé: undersök det borttagna ljudet (mix minus modellens utgång) och ta med stället om det är tydligt tal med en annan tonhöjd än rösten som är kvar (vid 19:43 cirka 190 Hz, den ljusa rösten). Bör gå att räkna på det sparade resultatet utan ny körning av steg 2. Svagt när rösterna har liknande tonhöjd. Ändrar inte ljudet, så beslutet i B-049 gäller. |
 | F-043 | Medel | Agentens förslag | Gör ljudkedjan mindre beroende av användarens egna avsnitt (fråga från användaren 2026-12-26). Fasta värden som är inställda på ep 1–2: tonkurvan per röst (EQ i mix.js) och mickarnas nivåskillnad (BIAS 1,5 dB). Gränserna för skydden i steg 2 är inställda på utdrag ur ep 1, 3, 5 och 6. Åtgärd: mät tonkurva och mickskillnad i varje inspelning, och prova hela kedjan på fritt licensierade inspelningar med andra röster, rum, mickar och antal personer. Ep 2 och 4 kan användas som kontroll, de har inte använts för inställningarna i steg 2. |
 | D-003 | Hög | Klar 2026-12-21 | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
 
