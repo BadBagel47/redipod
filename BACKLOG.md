@@ -7,7 +7,13 @@ Bakgrund och ljudkrav: [docs/plan.md](docs/plan.md)
 
 Prioriterat för: det användaren senast bad om
 
-- **A** – stark modell, hög nivå – Röster som dämpas av misstag – väntar på svar
+- **A** – stark modell, medel nivå – Enklare justeringar i tidslinjen
+  - F-055 – Klicka på en justering i tidslinjen och dra i kanterna för att ändra längden, även för tystade partier
+  - F-056 – Spela bara den markerade justeringen
+  - F-057 – Visa kontrollerna intill markeringen i stället för i högerspalten
+  - Fråga (F-056): Ska den spelas en gång eller om och om igen? Rekommendation: en gång, med en Repeat-knapp bredvid.
+  - Fråga (F-057): Var ska kontrollerna ligga? Rekommendation: direkt under ljudvågen, i höjd med markeringen, så att de aldrig täcker ljudvågen.
+- **B** – stark modell, hög nivå – Röster som dämpas av misstag – väntar på svar
   - F-054 – Prova om ställena går att hitta säkert; i så fall en egen sort i To check
   - Fråga: Vilka av de tolv ställena i forsvunna-roster.mp3 är riktiga försvunna röster?
 
@@ -19,6 +25,9 @@ Agentens förslag: F-043 (fungera bra för fler inspelningar)
 |---|---|---|---|
 | B-044 | Medel | Öppen, väntar på test i Brave | Spardialogen kommer inte direkt när användaren trycker på Export (2026-12-26, F-041). Trolig orsak: webbläsaren saknar showSaveFilePicker (Brave har den avstängd som standard; Safari och Firefox saknar den). Ska testas med Brave (användaren 2026-12-27). Test: Export som vanligt, sedan igen med brave://flags/#file-system-access-api på Enabled och Brave omstartad. Kontrollera även att det inte är en gammal sparad version av sidan. |
 | F-054 | Medel | Öppen, väntar på lyssning | Ställen där en röst dämpas av misstag finns inte i To check (användaren 2026-12-27: "Ställen som vi tittat på där rösterna dämpas av misstag finns dock inte med där. Går det, eller är det svårt att urskilja?"), t.ex. 18:46 och 19:43 i ep 6 (B-049). I dag hittas bara tal som försvinner helt (`vadIn` hög, `vadOut` låg i flags.js); när den andra rösten fortsätter märks inget. Hål i spektrum räcker inte: 120 ställen över 6 dB på 12,5 min, och 18:46 avviker inte från resten. Ny idé: undersök det borttagna ljudet (mix minus modellens utgång) och ta med stället om det är tydligt tal med en annan tonhöjd än rösten som är kvar (vid 19:43 cirka 190 Hz, den ljusa rösten). Bör gå att räkna på det sparade resultatet utan ny körning av steg 2. Svagt när rösterna har liknande tonhöjd. Ändrar inte ljudet, så beslutet i B-049 gäller. Undersökt 2026-12-27 (docs/plan.md): riktningen mellan mickarna är ett bättre mått än tonhöjden; 19:43 hittas, 18:46 inte. |
+| F-055 | Medel | Öppen, väntar på go-ahead | "Jag skulle vilja kunna redigera längden på inlagda adjustments" (användaren 2026-12-27). Kanterna går redan att dra, men bara när justeringen är öppnad i To check (F-051, `resizeAdj`); inget i tidslinjen visar det och bandet går inte att välja där. Tystade partier (`mute`) finns inte i `checkItems` och går inte att ändra alls. |
+| F-056 | Medel | Öppen, väntar på go-ahead | "Och välja att endast spela markerad adjustment" (användaren 2026-12-27). I dag spelar Listen från 1 s före och fortsätter. |
+| F-057 | Medel | Öppen, väntar på go-ahead | "När jag gör en ajdustment vore det bra om kontrollerna fanns närmare markeringen, nu ligger de i spalten till höger" (användaren 2026-12-27). Panelen (`adjPanel`) ligger i To check-listan. |
 | F-043 | Medel | Agentens förslag | Gör ljudkedjan mindre beroende av användarens egna avsnitt (fråga från användaren 2026-12-26). Fasta värden som är inställda på ep 1–2: tonkurvan per röst (EQ i mix.js) och mickarnas nivåskillnad (BIAS 1,5 dB). Gränserna för skydden i steg 2 är inställda på utdrag ur ep 1, 3, 5 och 6. Åtgärd: mät tonkurva och mickskillnad i varje inspelning, och prova hela kedjan på fritt licensierade inspelningar med andra röster, rum, mickar och antal personer. Ep 2 och 4 kan användas som kontroll, de har inte använts för inställningarna i steg 2. |
 | D-003 | Hög | Klar 2026-12-21 | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
 
