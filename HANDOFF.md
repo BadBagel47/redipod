@@ -11,6 +11,7 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 
 ## Nuläge
 
+- 2026-12-27: Taket i mp3-exporten är −2 dB så att toppen håller sig under −1 efter kodningen (B-048).
 - 2026-12-27: Uppskattad andel av pratet per röst bredvid röstnamnen (F-053, `share.js`, `renderShares` i main.js).
 - 2026-12-26: To check visar mycket färre ställen, bedömda i det färdiga ljudet (B-050, `judge.js`). Ett valt ställe zoomas in och markeras, och markeringens kanter går att dra (F-051, `focusPlace` i main.js, `dragEdge` i wave.js).
 - 2026-12-26: Sektioner kan flyttas (F-037). Ordningen räknas fram av `Edits.order()` ur `state.moves`; tidslinjen ritas i den ordningen (`WaveView.spans()`).
