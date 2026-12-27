@@ -5,7 +5,12 @@ Bakgrund och ljudkrav: [docs/plan.md](docs/plan.md)
 
 ## Proposed runs
 
-Inga grupper väntar.
+Prioriterat för: det användaren senast bad om
+
+- **A** – standardmodell, medel nivå – Röstandel
+  - F-053 – Visa uppskattad andel av pratet per röst
+  - Fråga: Vad ska räknas? Rekommendation: bara prat i det färdiga avsnittet, utan pauser, så att andelarna blir 100 % tillsammans och ändras när något klipps bort.
+  - Fråga: Var ska det visas? Rekommendation: bredvid röstnamnen ovanför ljudvågen.
 
 Agentens förslag: F-043 (fungera bra för fler inspelningar), B-048 (toppnivå i mp3), F-052 (städa gamla brancher automatiskt)
 
@@ -20,6 +25,7 @@ Agentens förslag: F-043 (fungera bra för fler inspelningar), B-048 (toppnivå 
 | B-049 | Medel | Väntar på beslut | Den kvinnliga rösten försvinner i den exporterade ep 6 när båda pratar tätt eller samtidigt (användaren 2026-12-26: 18:46 och 19:43). Hon hörs bättre i originalet och i mixen utan modellen, alltså tappas hon i modellsteget. Att lägga tillbaka rösten på utpekade ställen (Tvåsteg och två starkare varianter) gav ingen påtaglig skillnad. Ny prototyp: modellen dämpar bara delvis medan någon pratar (Halv, Hög), se docs/plan.md. Tills vidare: markera stället, Adjust, Echo reduction here −50 %. |
 | F-043 | Medel | Agentens förslag | Gör ljudkedjan mindre beroende av användarens egna avsnitt (fråga från användaren 2026-12-26). Fasta värden som är inställda på ep 1–2: tonkurvan per röst (EQ i mix.js) och mickarnas nivåskillnad (BIAS 1,5 dB). Gränserna för skydden i steg 2 är inställda på utdrag ur ep 1, 3, 5 och 6. Åtgärd: mät tonkurva och mickskillnad i varje inspelning, och prova hela kedjan på fritt licensierade inspelningar med andra röster, rum, mickar och antal personer. Ep 2 och 4 kan användas som kontroll, de har inte använts för inställningarna i steg 2. |
 | F-052 | Låg | Agentens förslag | Städa gamla arbetsbrancher automatiskt med arbetsflödet archive-branches.yml från agent-rules, eftersom agentens miljö inte får ta bort brancher (2026-12-27). |
+| F-053 | Medel | Öppen, väntar på go-ahead | "Skulle vilja ha med där man ser uppskattad procent som rösterna tar upp i podden" (användaren 2026-12-27). Bör gå att räkna på det som redan sparas: taldetekteringen (`vadIn`) och vilken röst som är starkast (`dn`, 50 ms, även när mickarna hör båda rösterna), alltså utan ny bearbetning. Osäkrast när båda pratar samtidigt; visas därför i hela procent som en uppskattning. |
 | D-003 | Hög | Klar 2026-12-21 | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
 
 ## Parkerat
