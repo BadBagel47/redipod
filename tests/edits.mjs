@@ -75,4 +75,15 @@ const { judge } = await import('../js/engine/judge.js');
   const c = (kind, a, b) => ({ kind, a, b, sev: 2 }), got = await judge(snd, [c('quiet', 10, 12), c('quiet', 20, 22), c('quiet', 30, 32), c('loud', 40, 41), c('laugh', 50, 52), c('cough', 5, 6)], { echo: 100, keep: 0, balance: 0, method: 'new' });
   assert.deepEqual(got.map((x) => (x.sev >= 1 ? 'fewer' : x.sev >= 0 ? 'more' : '-')), ['-', 'fewer', 'more', 'fewer', '-', 'fewer']);
 }
+// Share of the talk per voice (F-053): voice 1 talks 0-30 s, voice 2 30-40 s, both 40-44 s, then a pause
+const { talkShare } = await import('../js/engine/share.js');
+{
+  const vadIn = new Float32Array(1875).map((_, k) => (k * 0.032 < 44 ? 0.9 : 0.1)), dn = new Float32Array(1200).map((_, k) => (k < 600 ? 12 : k < 800 ? -12 : 0));
+  const near = (v, want) => assert.ok(Math.abs(v - want) < 0.01, `${v} is not ${want}`), g = { vadIn, dn };
+  near(talkShare(g, [[0, 60]]), 32 / 44);
+  near(talkShare(g, [[30, 60], [0, 10]]), 12 / 24);                     // cut and moved
+  near(talkShare(g, [[0, 60]], [{ a: 0, b: 30 }]), 2 / 14);             // silenced
+  assert.equal(talkShare(g, [[45, 60]]), null);
+  assert.equal(talkShare({ ...g, shared: { two: false } }, [[0, 60]]), null);
+}
 console.log('OK');

@@ -7,6 +7,7 @@ import { processAll, speechEnd, ENGINE_VERSION, chunkCount } from './engine/proc
 import { processEcho, echoSupport, ECHO_VERSION, FIX_VERSION } from './engine/echo.js';
 import { sharedShare, earlyShare, useShared, SHARED_LINE } from './engine/shared.js';
 import { judge } from './engine/judge.js';
+import { talkShare } from './engine/share.js';
 import { findCoughs, COUGH_VERSION } from './engine/coughs.js';
 import { findCandidates, pickFlags, KIND_LABEL, KIND_HELP } from './engine/flags.js';
 import { measure, kBlocks, lufsOf, stereoLoudness } from './engine/measure.js';
@@ -440,6 +441,8 @@ async function startProcessing() {
       await processAll(snd, app.an.d, report(1), ctl.signal, cache);
       if (gone()) return;
       if (sharedShare(snd.grids.diff, snd.grids.vadIn) > SHARED_LINE && !(await useShared(snd, gone))) return;
+      snd.voicesKnown = true;
+      renderShares();
     }
     if (model && !snd.n) {
       report(2)(0, null, false);
@@ -1007,7 +1010,7 @@ function renderLegend() {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'voice';
     b.setAttribute('aria-label', `Rename ${app.voices[i]}`);
-    b.innerHTML = `<span class="voice-dot" style="background:var(--voice-${i + 1})"></span><span></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg>`;
+    b.innerHTML = `<span class="voice-dot" style="background:var(--voice-${i + 1})"></span><span></span><span class="voice-share num" hidden></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg>`;
     b.children[1].textContent = app.voices[i];
     b.onclick = async () => {
       const name = await ask({ title: 'Name this voice', text: i === 0 ? 'The left microphone.' : 'The right microphone.', value: app.voices[i], ok: 'Save' });
@@ -1015,6 +1018,20 @@ function renderLegend() {
     };
     leg.append(b);
   }
+  renderShares();
+}
+
+/** F-053: each voice's estimated share of the talk in the finished episode, next to its name. */
+function renderShares() {
+  const both = [...$('legend').children], silenced = app.edits.state.adj.filter((r) => r.mute);
+  const one = both.length === 2 && app.snd?.voicesKnown ? talkShare(app.snd.grids, app.edits.segments(), silenced) : null;
+  both.forEach((b, i) => {
+    const el = b.querySelector('.voice-share'), pc = i ? 100 - Math.round(one * 100) : Math.round(one * 100);
+    el.hidden = one == null;
+    el.textContent = one == null ? '' : nb(`~${pc} % of talk`);
+    b.title = one == null ? '' : 'Estimated for the finished episode, without pauses';
+    b.setAttribute('aria-label', `Rename ${app.voices[i]}` + (one == null ? '' : nb(`, about ${pc} % of the talk`)));
+  });
 }
 
 function onEditsChanged() {
@@ -1025,6 +1042,7 @@ function onEditsChanged() {
   $('clockTotal').textContent = fmtTime(e.keptDuration());
   renderEditsList();
   renderLevels(segs);
+  renderShares();
   syncSound();
   if (!e.liveBefore || !document.activeElement?.closest('#checkList')) renderChecks();
   if (app.view) app.view.draw();

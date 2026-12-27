@@ -11,6 +11,7 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 
 ## Nuläge
 
+- 2026-12-27: Uppskattad andel av pratet per röst bredvid röstnamnen (F-053, `share.js`, `renderShares` i main.js).
 - 2026-12-26: To check visar mycket färre ställen, bedömda i det färdiga ljudet (B-050, `judge.js`). Ett valt ställe zoomas in och markeras, och markeringens kanter går att dra (F-051, `focusPlace` i main.js, `dragEdge` i wave.js).
 - 2026-12-26: Sektioner kan flyttas (F-037). Ordningen räknas fram av `Edits.order()` ur `state.moves`; tidslinjen ritas i den ordningen (`WaveView.spans()`).
 - 2026-12-26: Mindre eko i ekiga inspelningar (B-042), steg 2 uppdelat på processor och grafikdel (F-033, `echo-cpu.js` och `echo-worker.js`), hostningar i To check (F-040), spardialog före export (F-041).
@@ -58,6 +59,7 @@ Användarens beslut 2026-12-20:
 - Början och slutet klipps med knappar som användaren trycker på, inte automatiskt (2026-12-26, F-034).
 - Ljudet är klart som det är (2026-12-26): NVIDIA-modellen med skydd och ekorättning (varianten Mjukare), i mono. Stereo med rösterna isär och den utjämnade varianten Naturlig är provade och bortvalda.
 - Röst som ibland försvinner i ep 6 (B-049): appen ändras inte, ställena justeras för hand. Får tas upp igen om det behövs (användarens beslut 2026-12-27).
+- Röstandelen räknas på talet i det färdiga avsnittet, utan pauser, och visas bredvid röstnamnen (2026-12-27, F-053).
 - Export ger bara studioljudet, aldrig originalet. Trycker man Export innan bearbetningen är klar väntar exporten och körs när den är klar (användarens beslut 2026-12-25, B-027).
 - Förval och projekt sparas i webbläsaren utan cookie-ruta, eftersom inget lämnar datorn (användarens beslut 2026-12-21).
 

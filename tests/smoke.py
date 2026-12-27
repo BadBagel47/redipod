@@ -73,6 +73,10 @@ def main():
         load_s = time.time() - t0
         dur = page.evaluate('redipod.duration')
         page.wait_for_function("redipod.proc.state !== 'running'", timeout=1800000, polling=2000)
+        # Share of the talk next to each voice's name (F-053): adds up to 100 % when any talk was found
+        share = [int(x.split('~')[1].split()[0]) for x in page.locator('.voice-share').all_inner_texts() if x]
+        assert not share or (len(share) == 2 and sum(share) == 100), share
+        print('talk share', share)
         proc_s = time.time() - t0
         assert page.evaluate('redipod.proc.state') == 'done', page.evaluate('redipod.proc')
         assert page.evaluate("document.querySelector('#modeProcessed').getAttribute('aria-pressed')") == 'true'

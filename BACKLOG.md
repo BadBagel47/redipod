@@ -5,13 +5,9 @@ Bakgrund och ljudkrav: [docs/plan.md](docs/plan.md)
 
 ## Proposed runs
 
-Prioriterat för: det användaren senast bad om
+Prioriterat för: lätta fixar först
 
-- **A** – standardmodell, medel nivå – Röstandel
-  - F-053 – Visa uppskattad andel av pratet per röst
-  - Fråga: Vad ska räknas? Rekommendation: bara prat i det färdiga avsnittet, utan pauser, så att andelarna blir 100 % tillsammans och ändras när något klipps bort.
-  - Fråga: Var ska det visas? Rekommendation: bredvid röstnamnen ovanför ljudvågen.
-- **B** – standardmodell, medel nivå – Toppnivå i mp3 och städning av brancher
+- **A** – standardmodell, medel nivå – Toppnivå i mp3 och städning av brancher
   - B-048 – Sänk taket något för mp3 så att toppen hamnar på högst −1 dB
   - F-052 – Lägg till arbetsflödet som tar bort gamla, färdiga arbetsbrancher
 
@@ -25,7 +21,6 @@ Agentens förslag: F-043 (fungera bra för fler inspelningar)
 | B-048 | Låg | Öppen, väntar på go-ahead (användaren 2026-12-27) | Toppen i exporterad mp3 blir −0,5 dBFS i stället för högst −1 (hela ep 6, 2026-12-26), eftersom kodningen lägger till lite. Sänk taket något för mp3. Hörs normalt inte. |
 | F-043 | Medel | Agentens förslag | Gör ljudkedjan mindre beroende av användarens egna avsnitt (fråga från användaren 2026-12-26). Fasta värden som är inställda på ep 1–2: tonkurvan per röst (EQ i mix.js) och mickarnas nivåskillnad (BIAS 1,5 dB). Gränserna för skydden i steg 2 är inställda på utdrag ur ep 1, 3, 5 och 6. Åtgärd: mät tonkurva och mickskillnad i varje inspelning, och prova hela kedjan på fritt licensierade inspelningar med andra röster, rum, mickar och antal personer. Ep 2 och 4 kan användas som kontroll, de har inte använts för inställningarna i steg 2. |
 | F-052 | Låg | Öppen, väntar på go-ahead (användaren 2026-12-27) | Städa gamla arbetsbrancher automatiskt med arbetsflödet archive-branches.yml från agent-rules, eftersom agentens miljö inte får ta bort brancher (2026-12-27). Bara brancher som listas i .github/archive-branches.txt tas bort. Först: claude/fervent-maxwell-fh84lo. claude/sound-test behålls. |
-| F-053 | Medel | Pågår 2026-12-27, claude/exciting-faraday-mesv8n | "Skulle vilja ha med där man ser uppskattad procent som rösterna tar upp i podden" (användaren 2026-12-27). Bör gå att räkna på det som redan sparas: taldetekteringen (`vadIn`) och vilken röst som är starkast (`dn`, 50 ms, även när mickarna hör båda rösterna), alltså utan ny bearbetning. Osäkrast när båda pratar samtidigt; visas därför i hela procent som en uppskattning. |
 | D-003 | Hög | Klar 2026-12-21 | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
 
 ## Parkerat
@@ -39,6 +34,7 @@ Agentens förslag: F-043 (fungera bra för fler inspelningar)
 
 ## Done
 
+- 2026-12-27: F-053 klar. "Skulle vilja ha med där man ser uppskattad procent som rösterna tar upp i podden" (användaren). Bredvid varje röstnamn står "~63 % of talk" när steg 1 av bearbetningen är klart (`js/engine/share.js`). Räknar bara tal i det färdiga avsnittet, utan pauser och tystade partier, och ändras när något klipps eller ångras. När båda pratar samtidigt delas tiden som i mixen. Visas inte för mono, eller när mickarna hör båda och rösterna inte går att skilja åt. Provat på LibriSpeech (CC BY 4.0) med två röster i ordning och omvänd ordning, en mick per person och delade mickar: rösten följer med när de byter plats, avvikelsen mot känd klipplängd 3–6 procentenheter, mest för att personerna pausar olika mycket.
 - 2026-12-27: B-049 avslutad utan ändring av appen (användarens beslut). Ställena justeras för hand: markera, Adjust, Echo reduction here −50 %. Tas upp igen om det behövs. Ursprunglig beskrivning: Den kvinnliga rösten försvinner i den exporterade ep 6 när båda pratar tätt eller samtidigt (användaren 2026-12-26: 18:46 och 19:43). Hon hörs bättre i originalet och i mixen utan modellen, alltså tappas hon i modellsteget. Att lägga tillbaka rösten på utpekade ställen (Tvåsteg och två starkare varianter) gav ingen påtaglig skillnad. Ny prototyp: modellen dämpar bara delvis medan någon pratar (Halv, Hög), se docs/plan.md. Tills vidare: markera stället, Adjust, Echo reduction here −50 %.
 - 2026-12-27: D-001 klar, eftersom användaren har bestämt att ljudet är klart som det är. Tas upp igen om det behövs. Välj metoder för eko, läckage och nivåer. Kontrollera licens för både kod och modellvikter (gratis, kommersiellt bruk, får spridas vidare). Bygg ett testflöde och prova det på fritt licensierat tal.
 - 2026-12-27: D-002 klar, av samma skäl. Ljudtest på riktigt material enligt docs/plan.md.

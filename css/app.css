@@ -208,6 +208,7 @@ button, .btn, [role="button"] { -webkit-user-select: none; user-select: none; -w
 .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .voice { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 6px; background: none; border: 0; border-radius: 8px; cursor: pointer; }
 .voice-dot { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.voice-share { color: var(--muted); }
 .voice .icon { width: 14px; height: 14px; color: var(--muted); }
 @media (hover: hover) { .voice:hover { background: var(--sunken); } }
 
