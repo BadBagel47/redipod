@@ -346,10 +346,13 @@ def main():
     md, wd = float(m['format']['duration']), float(w['format']['duration'])
     lufs = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-i', mp3, '-af', 'ebur128', '-f', 'null', '-'],
                           capture_output=True, text=True).stderr.split('Integrated loudness:')[1].split('LUFS')[0].split('I:')[1].strip()
+    peak = float(subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-i', mp3, '-af', 'astats=measure_perchannel=none', '-f', 'null', '-'],
+                                capture_output=True, text=True).stderr.split('Peak level dB:')[1].split()[0])
     print(f'reopened with saved studio sound in {reopen_s:.1f}s, half-way list text: {partial!r}')
     print(f'load {load_s:.1f}s, studio sound ready after {proc_s:.0f}s for {dur:.0f}s audio, kept {kept:.2f}s, playing={playing} at {moved}')
-    print(f'mp3: {ms["codec_name"]} ch={ms["channels"]} {ms["sample_rate"]} Hz {ms.get("bit_rate")} bps {md:.2f}s loudness {lufs} LUFS')
+    print(f'mp3: {ms["codec_name"]} ch={ms["channels"]} {ms["sample_rate"]} Hz {ms.get("bit_rate")} bps {md:.2f}s loudness {lufs} LUFS, peak {peak:.2f} dB')
     print(f'wav: ch={ws["channels"]} {wd:.2f}s, backup {os.path.getsize(backup) / 1e6:.1f} MB')
+    assert peak <= -1, f'MP3 peak {peak} dB (B-048)'
     assert ms['channels'] == 1 and ms['bit_rate'] == '96000'
     assert abs(md - kept) < 0.15, (md, kept)   # kept includes the silence at the end
     assert ws['channels'] == 2 and abs(wd - kept) < 0.05, (wd, kept)

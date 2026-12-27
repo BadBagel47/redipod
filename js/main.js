@@ -1382,13 +1382,15 @@ async function doExport() {
     const target = p.lufs != null ? p.lufs - (p.channels === 2 ? 3.01 : 0) : loudness(app.an.blocks, segs);
     const gainDb = measured != null && target != null ? target - measured : 0;
     progress(0.5, 'Setting the level');
-    finishTrack(mono, gainDb, tail.fade);
+    // B-048: MP3 encoding raises the peaks by up to about 0.8 dB, so leave room to end below -1 dB
+    const ceiling = p.format === 'mp3' ? -2 : -1;
+    finishTrack(mono, gainDb, tail.fade, ceiling);
     // The limiter lowers loudness a little; top up so the file lands on the target
     const topUp = async (aim) => {
       for (let i = 0; i < 3 && aim != null; i++) {
         const after = lufsOf(kBlocks(mono));
         if (after == null || aim - after < 0.1) break;
-        finishTrack(mono, aim - after + 0.05, 0);
+        finishTrack(mono, aim - after + 0.05, 0, ceiling);
         await new Promise((r) => setTimeout(r, 0));
       }
     };

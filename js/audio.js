@@ -273,13 +273,13 @@ export async function renderTrack(render, pieces, onProgress) {
   return out;
 }
 
-/** Level change, fade-out over the last `fadeSec` seconds and a peak limiter at −1 dBFS. */
-export function finishTrack(out, gainDb, fadeSec = 0.6) {
+/** Level change, fade-out over the last `fadeSec` seconds and a peak limiter (dBFS). */
+export function finishTrack(out, gainDb, fadeSec = 0.6, ceilingDb = -1) {
   const g = Math.pow(10, gainDb / 20);
   for (let i = 0; i < out.length; i++) out[i] *= g;
   const tail = Math.min(out.length, Math.round(fadeSec * RATE));
   if (tail > 0) for (let i = 0; i < tail; i++) out[out.length - tail + i] *= 0.5 + 0.5 * Math.cos(Math.PI * i / tail);
-  limit(out, Math.pow(10, -1 / 20));
+  limit(out, Math.pow(10, ceilingDb / 20));
   return out;
 }
 
