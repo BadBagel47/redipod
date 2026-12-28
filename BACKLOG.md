@@ -5,7 +5,10 @@ Bakgrund och ljudkrav: [docs/plan.md](docs/plan.md)
 
 ## Proposed runs
 
-Inga grupper väntar.
+Prioriterat för: synliga fel först
+
+- **A** – standardmodell, medel nivå – Lugnt gränssnitt medan ljudet spelas
+  - B-060 – Rutorna i ljudvågen ska inte blinka när ett reglage dras medan delen spelas
 
 Agentens förslag: F-043 (fungera bra för fler inspelningar)
 
@@ -14,6 +17,7 @@ Agentens förslag: F-043 (fungera bra för fler inspelningar)
 | ID | Prioritet | Status | Beskrivning |
 |---|---|---|---|
 | B-044 | Medel | Öppen, väntar på test i Brave | Spardialogen kommer inte direkt när användaren trycker på Export (2026-12-26, F-041). Trolig orsak: webbläsaren saknar showSaveFilePicker (Brave har den avstängd som standard; Safari och Firefox saknar den). Ska testas med Brave (användaren 2026-12-27). Test: Export som vanligt, sedan igen med brave://flags/#file-system-access-api på Enabled och Brave omstartad. Kontrollera även att det inte är en gammal sparad version av sidan. |
+| B-060 | Hög | Öppen, väntar på go-ahead | "Om jag drar i original here medan den spelar så börjar delar av gränssnittet blinka" (användaren 2026-12-28, med bild). Återskapat i webbläsare. Orsaker: (1) `paintOverlay` bygger om alla rutor i ljudvågen vid varje bildruta, och rutornas intoning (`pop`, från osynlig) börjar då om; (2) varje steg på reglaget startar en ny `tick`-slinga utan att den gamla slutar (`resume`), cirka 10 gånger fler omritningar efter 1,5 s, och de fortsätter tills uppspelningen stannar. Åtgärd: bygg bara om rutor som ändrats, en enda slinga, och byt ljud högst några gånger per sekund medan reglaget dras. Lägg till ett test som räknar omritningar. |
 | F-043 | Medel | Agentens förslag | Gör ljudkedjan mindre beroende av användarens egna avsnitt (fråga från användaren 2026-12-26). Fasta värden som är inställda på ep 1–2: tonkurvan per röst (EQ i mix.js) och mickarnas nivåskillnad (BIAS 1,5 dB). Gränserna för skydden i steg 2 är inställda på utdrag ur ep 1, 3, 5 och 6. Åtgärd: mät tonkurva och mickskillnad i varje inspelning, och prova hela kedjan på fritt licensierade inspelningar med andra röster, rum, mickar och antal personer. Ep 2 och 4 kan användas som kontroll, de har inte använts för inställningarna i steg 2. |
 | D-003 | Hög | Klar 2026-12-21 | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
 
