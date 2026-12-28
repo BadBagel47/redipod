@@ -85,11 +85,12 @@
       </div>
       <div class="move-bar" id="moveBar" hidden><span id="moveText" role="status"></span><button class="btn btn-small" id="moveHere" type="button">At the playhead</button><button class="btn btn-small btn-quiet" id="moveCancel" type="button">Cancel</button></div>
       <div class="ruler num" id="ruler" aria-hidden="true"></div>
+      <div class="adj-dock" id="adjDock" role="group" aria-label="Adjustment" hidden></div>
       <div class="overview-wrap" id="overviewWrap">
         <canvas id="overviewCanvas" aria-hidden="true"></canvas>
         <div class="overview-box" id="overviewBox" aria-hidden="true"><span class="ov-edge" data-edge="start"></span><span class="ov-edge" data-edge="end"></span></div>
       </div>
-      <p class="hint">Drag across the waveform to select, drag the edges to change it, then press <span id="cutKeyHint"><kbd>Delete</kbd></span> to cut. Drag the amber edges to trim. Click the strip below to jump, and drag the edges of its box to zoom.</p>
+      <p class="hint">Drag across the waveform to select, drag the edges to change it, then press <span id="cutKeyHint"><kbd>Delete</kbd></span> to cut. Click an adjustment to change it. Drag the amber edges to trim. Click the strip below to jump, and drag the edges of its box to zoom.</p>
     </section>
 
     <section class="card transport" aria-label="Playback">
@@ -97,7 +98,7 @@
         <svg class="icon icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg>
         <svg class="icon icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3v14H7zM14 5h3v14h-3z"/></svg>
       </button>
-      <div class="clock num"><span id="clockNow">0:00</span> <span class="muted">/ <span id="clockTotal">0:00</span></span></div>
+      <div class="clock num"><button type="button" id="clockNow" title="Go to a time" aria-label="Go to a time">0:00</button><input id="clockInput" type="text" inputmode="decimal" enterkeyhint="go" autocomplete="off" maxlength="10" aria-label="Go to a time in the episode, such as 19:43" hidden> <span class="muted">/ <span id="clockTotal">0:00</span></span></div>
       <div class="segmented compare" role="group" aria-label="Listen to">
         <button type="button" id="modeOriginal" aria-pressed="false">Original</button>
         <button type="button" id="modeProcessed" aria-pressed="true" disabled><span id="modeProcessedText">Processed</span></button>

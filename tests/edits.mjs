@@ -1,6 +1,6 @@
 // The edit list without a browser: silences, the ending, shortened pauses, undo. Run: node tests/edits.mjs
 import assert from 'node:assert/strict';
-import { Edits } from '../js/edits.js';
+import { Edits, parseTime } from '../js/edits.js';
 import { findPauses, startCandidates, soundEnd } from '../js/pauses.js';
 
 const line = (e) => e.timeline().map((x) => (x.gap != null ? `[${+x.gap.toFixed(2)}@${x.t}]` : `${+x.a.toFixed(2)}-${+x.b.toFixed(2)}`)).join(' ');
@@ -75,6 +75,8 @@ const { judge } = await import('../js/engine/judge.js');
   const c = (kind, a, b) => ({ kind, a, b, sev: 2 }), got = await judge(snd, [c('quiet', 10, 12), c('quiet', 20, 22), c('quiet', 30, 32), c('loud', 40, 41), c('laugh', 50, 52), c('cough', 5, 6)], { echo: 100, keep: 0, balance: 0, method: 'new' });
   assert.deepEqual(got.map((x) => (x.sev >= 1 ? 'fewer' : x.sev >= 0 ? 'more' : '-')), ['-', 'fewer', 'more', 'fewer', '-', 'fewer']);
 }
+// Written times (F-058)
+for (const [text, want] of [['19:43', 1183], ['1:02:03', 3723], ['19:43.5', 1183.5], ['19:43,5', 1183.5], ['1943', 1183], ['130', 90], ['10203', 3723], ['19.43', 1183], ['45', 45], ['45.5', 45.5], [' 0:07 ', 7], ['', null], ['abc', null], ['19:75', null], ['1:99:00', null], ['-5', null]]) assert.equal(parseTime(text), want, text);
 // Share of the talk per voice (F-053): voice 1 talks 0-30 s, voice 2 30-40 s, both 40-44 s, then a pause
 const { talkShare } = await import('../js/engine/share.js');
 {
@@ -85,5 +87,27 @@ const { talkShare } = await import('../js/engine/share.js');
   near(talkShare(g, [[0, 60]], [{ a: 0, b: 30 }]), 2 / 14);             // silenced
   assert.equal(talkShare(g, [[45, 60]]), null);
   assert.equal(talkShare({ ...g, shared: { two: false } }, [[0, 60]]), null);
+}
+// Lost voices (F-054): two voices with their own delay between the mics. The second is gone at 20-21 s while the first
+// goes on, and everything is 2 dB lower throughout, which is not a loss.
+{
+  const { findLost } = await import('../js/engine/lost.js'), { pickFlags, lostCandidates } = await import('../js/engine/flags.js');
+  const SR = 48000, n = SR * 60, lag = [-27, 2]; let seed = 1;
+  const rnd = () => ((seed = (seed * 48271) % 2147483647) / 2147483647) * 2 - 1;
+  const voice = (rate) => { const y = new Float32Array(n + 64); let a = 0, b = 0; for (let i = 0; i < y.length; i++) { const r = rnd(); a += 0.25 * (r - a); b += 0.03 * (a - b); y[i] = (a - b) * (0.55 + 0.45 * Math.sin(2 * Math.PI * rate * i / SR)); } return y; };
+  const v = [voice(3.1), voice(4.3)], at = (y, i) => y[i + 32] ?? 0, x = [new Int16Array(n), new Int16Array(n)], mix = new Float32Array(n), fin = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const t = i / SR, on = [t % 6 < 4 ? 1 : 0, t % 6 >= 3 || (t >= 19.5 && t < 21.5) ? 1 : 0];
+    for (let k = 0; k < 2; k++) {
+      const s = on[k] * at(v[k], i); mix[i] += s; fin[i] += s * 0.8 * (k === 1 && t >= 20 && t < 21 ? 0.15 : 1);
+      x[1][i] += 8000 * s; x[0][i] += 8000 * on[k] * at(v[k], i - lag[k]);
+    }
+  }
+  const got = await findLost({ length: n, x, vad: new Float32Array(n / 1536).fill(0.9), lags: [-28.5, 0.5], mix: (a, b) => mix.subarray(a, b), fin: (a, b) => fin.subarray(a, b) });
+  assert.ok(got.length === 1 && Math.abs(got[0].a - 20) < 0.25 && Math.abs(got[0].b - 21) < 0.25 && got[0].score > 0.7, JSON.stringify(got));
+  // Listed under Fewer as a place of its own, while loud, quiet and laughter are under More only (B-059)
+  const c = [...lostCandidates(got), { kind: 'laugh', a: 20.2, b: 21, sev: 3 }, { kind: 'quiet', a: 40, b: 41, sev: 3 }, { kind: 'cough', a: 50, b: 51, sev: 1 }];
+  assert.deepEqual(pickFlags(c, 'fewer').map((f) => f.kind), ['lost', 'cough']);
+  assert.deepEqual(pickFlags(c, 'more').map((f) => f.kind).sort(), ['cough', 'laugh', 'lost', 'quiet']);
 }
 console.log('OK');

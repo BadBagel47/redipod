@@ -1,15 +1,16 @@
 import { RATE, decodeFile, analyse, loudness, peakDb, Player, renderTrack, finishTrack, limit, encodeWav, encodeMp3 } from './audio.js';
-import { Edits, fmtTime } from './edits.js';
+import { Edits, fmtTime, parseTime } from './edits.js';
 import { WaveView } from './wave.js';
 import * as presets from './presets.js';
-import { renderRange, renderOriginalStereo } from './engine/mix.js';
+import { renderRange, renderOriginalStereo, MODEL_INPUT } from './engine/mix.js';
 import { processAll, speechEnd, ENGINE_VERSION, chunkCount } from './engine/processing.js';
 import { processEcho, echoSupport, ECHO_VERSION, FIX_VERSION } from './engine/echo.js';
 import { sharedShare, earlyShare, useShared, SHARED_LINE } from './engine/shared.js';
 import { judge } from './engine/judge.js';
 import { talkShare } from './engine/share.js';
 import { findCoughs, COUGH_VERSION } from './engine/coughs.js';
-import { findCandidates, pickFlags, KIND_LABEL, KIND_HELP } from './engine/flags.js';
+import { findCandidates, lostCandidates, pickFlags, KIND_LABEL, KIND_HELP } from './engine/flags.js';
+import { findLost, LOST_VERSION } from './engine/lost.js';
 import { measure, kBlocks, lufsOf, stereoLoudness } from './engine/measure.js';
 import * as store from './projects.js';
 import { findPauses, startCandidates, soundEnd } from './pauses.js';
@@ -302,7 +303,7 @@ function startEditor(file, snd, an, project) {
   app.edits.defaultTail = presets.findPreset(app.presetId).silence;
   app.edits.soundEnd = soundEnd(an.d, null);
   endMove();
-  app.startTry = null; app.playheadOff = 0; app.coughs = null;
+  app.startTry = null; app.playheadOff = 0; app.coughs = null; app.lost = null;
   // F-030: judged from the loud parts right away, so it is said before the long processing
   app.bothHear = an.stereo && !an.sameChannels && earlyShare(an.d) > SHARED_LINE;
   if (app.bothHear && !project?.state) toast('Both mics hear both voices about equally. See the note under Levels.');
@@ -339,10 +340,14 @@ function startEditor(file, snd, an, project) {
       onSelection: (sel) => {
         $('adjustSelBtn').disabled = !sel || !app.snd.ready;
         const it = sel && markedItem();
-        if (!it || !overlaps(sel, placeRange(it))) app.marked = null;
+        // An adjusted part is marked as long as the marking is that part; another place while the marking touches it
+        if (!it || !(it.adj ? sameRange(sel, placeRange(it)) : overlaps(sel, placeRange(it)))) app.marked = null;
+        if (app.openKey && app.openKey !== app.marked) { app.openKey = null; renderChecks(); }
       },
+      keepSelection: () => !!app.openKey && app.openKey === app.marked,
+      onOpenAdj: (id) => { const it = places().find((x) => x.adj?.id === id); if (it && it.key !== app.openKey) openCheck(it.key, false, false); },
       onSelectionEdge: resizeAdj,
-      onView: (all) => { $('zoomAll').disabled = all; },
+      onView: (all) => { $('zoomAll').disabled = all; placeDock(); },
       onFlag: (key) => { openCheck(key, true); },
       onRemoveAdj: (id) => { const m = app.edits.state.adj.find((r) => r.id === id)?.mute; app.edits.removeAdj(id); toast(m ? 'Sound is back' : 'Adjustment removed', { label: 'Undo', run: undo }); },
       onMute: muteSelection,
@@ -467,8 +472,8 @@ async function startProcessing() {
     syncSound();
     remeasure(true);
     savePending = true; scheduleSave();
-    lookForCoughs(snd, ctl.signal);
-    if (app.player.playing && app.mode === 'processed') playFrom(currentTime());
+    lookForCoughs(snd, ctl.signal).then(() => lookForLost(snd, ctl.signal));
+    if (app.player.playing && app.mode === 'processed') resume();
   } catch (err) {
     if (err.name === 'AbortError' || app.snd !== snd) return;
     console.error(err);
@@ -491,6 +496,26 @@ async function lookForCoughs(snd, signal) {
   } catch (err) { if (err.name !== 'AbortError') console.warn('Coughs could not be looked for', err); }
 }
 
+/** F-054: voices the echo model turned down by mistake. Needs two voices that reach both mics with different delays. */
+async function lookForLost(snd, signal) {
+  const gone = () => app.snd !== snd || signal.aborted, sh = snd.grids?.shared;
+  if (app.lost || !snd.n || gone()) return;
+  if (!sh?.two) { app.lost = []; return; }
+  const saved = app.project?.lost, key = `${LOST_VERSION}.${ECHO_VERSION}.${FIX_VERSION}`;
+  if (saved?.version === key) { app.lost = saved.list; listPlaces(); return; }
+  try {
+    const st = { ...app.edits.state.sound, echo: 100, keep: 0, balance: 0, music: false, method: 'new' };
+    const list = await findLost({
+      length: snd.length, x: snd.x, vad: snd.grids.vadIn, lags: [-sh.d1, sh.d2],
+      mix: (a, b) => renderRange(snd, a, b, MODEL_INPUT), fin: (a, b) => renderRange(snd, a, b, st),
+    }, gone);
+    if (!list || gone()) return;
+    app.lost = list;
+    if (app.project) { app.project.lost = { version: key, list }; savePending = true; scheduleSave(); }
+    if (snd.ready) listPlaces();
+  } catch (err) { console.warn('Lost voices could not be looked for', err); }
+}
+
 /** The To check list follows the method in use, and lists what stands out in the finished sound. */
 let listing = 0;
 async function listPlaces() {
@@ -501,7 +526,7 @@ async function listPlaces() {
   app.listedFor = used;
   const cands = await judge(snd, findCandidates(app.an, { ...g, vadOut }, app.coughs || []), { ...app.edits.state.sound, echo: 100, keep: 0, balance: 0 }, () => run !== listing || app.snd !== snd);
   if (!cands || run !== listing || app.snd !== snd) return;
-  app.cands = cands; app.listing = false;
+  app.cands = cands.concat(used ? lostCandidates(app.lost) : []); app.listing = false;
   app.flags = pickFlags(app.cands, checkSens());
   app.view.flags = flagViews();
   renderChecks();
@@ -688,7 +713,7 @@ function setMode(mode, replay = true) {
   $('modeProcessed').setAttribute('aria-pressed', String(now === 'processed'));
   const changed = before !== now;
   $('compareHint').hidden = !app.snd?.ready;
-  if (changed && replay && app.player?.playing) playFrom(currentTime());
+  if (changed && replay && app.player?.playing) resume();
 }
 
 function syncSound() {
@@ -770,6 +795,9 @@ function bindSliders() {
   $('modeProcessed').addEventListener('click', () => setMode('processed'));
   $('procRetry').addEventListener('click', startProcessing);
   $('adjustSelBtn').addEventListener('click', adjustSelection);
+  $('clockNow').addEventListener('click', editClock);
+  $('clockInput').addEventListener('keydown', onClockKey);
+  $('clockInput').addEventListener('blur', () => leaveClock(false));
   $('sensFewer').addEventListener('click', () => setCheckSens('fewer'));
   $('sensMore').addEventListener('click', () => setCheckSens('more'));
 }
@@ -781,7 +809,7 @@ const CTRL = {
   echo: { key: 'echo', name: 'Echo reduction here', min: -50, max: 50, step: 5, fmt: (v) => (v === 0 ? 'As rest' : `${v > 0 ? '+' : '−'}${Math.abs(v)} %`), lo: 'Less', hi: 'More' },
   orig: { key: 'orig', name: 'Original here', min: 0, max: 60, step: 5, fmt: (v) => `${v} %`, lo: '0 %', hi: '60 %' },
 };
-const KIND_CTRLS = { cough: ['level'], quiet: ['lift', 'echo', 'orig'], laugh: ['echo', 'orig'], loud: ['level', 'echo'], bang: ['level', 'orig'], custom: ['level', 'echo', 'orig'] };
+const KIND_CTRLS = { lost: ['echo', 'orig', 'level'], cough: ['level'], quiet: ['lift', 'echo', 'orig'], laugh: ['echo', 'orig'], loud: ['level', 'echo'], bang: ['level', 'orig'], custom: ['level', 'echo', 'orig'] };
 
 function adjLabel(r) {
   if (r.mute) return 'Silent';
@@ -799,6 +827,11 @@ function checkItems() {
   for (const r of adj) if (!r.mute && (!r.key || r.key.startsWith('sel-'))) items.push({ kind: 'custom', key: r.key || r.id, a: r.a, b: r.b, label: 'Your selection', help: `${fmtTime(r.b - r.a, true)} long`, adj: r });
   items.sort((p, q) => p.a - q.a);
   return items;
+}
+
+/** The same and the silenced parts, which are not in the list but can be opened on the waveform (F-055). */
+function places() {
+  return checkItems().concat(app.edits.state.adj.filter((r) => r.mute).map((r) => ({ kind: 'mute', key: r.id, a: r.a, b: r.b, label: 'Silenced part', adj: r })));
 }
 
 // F-025: how many places to list. Fewer lists only clear cases; More also the borderline ones.
@@ -825,7 +858,7 @@ function flagViews() {
 
 function renderChecks() {
   const list = $('checkList');
-  if (!app.snd?.ready) { list.replaceChildren(); $('checkLeft').textContent = ''; return; }
+  if (!app.snd?.ready) { list.replaceChildren(); $('checkLeft').textContent = ''; renderDock(); return; }
   const items = checkItems();
   const flagsLeft = app.flags.filter((f) => !app.checked.has(f.key)).length;
   $('checkLeft').textContent = app.flags.length ? nb(`${flagsLeft} of ${app.flags.length} left`) : '';
@@ -843,7 +876,8 @@ function renderChecks() {
   syncSensButtons();
   const focused = document.activeElement?.dataset?.focusKey;
   list.replaceChildren(...items.map((it) => checkRow(it)));
-  if (focused) list.querySelector(`[data-focus-key="${CSS.escape(focused)}"]`)?.focus();
+  renderDock();
+  if (focused) document.querySelector(`[data-focus-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   if (app.view) { app.view.flags = flagViews(); app.view.draw(); }
 }
 
@@ -871,7 +905,7 @@ function checkRow(it) {
   const t = fmtTime(it.a);
   const adjB = iconBtn('', `Adjust ${it.label.toLowerCase()} at ${t}`, '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>', it.key + ':adj');
   adjB.setAttribute('aria-expanded', String(open));
-  adjB.onclick = () => openCheck(open ? null : it.key);
+  adjB.onclick = () => (open ? closeDock() : openCheck(it.key));
   const play = iconBtn('', `Listen at ${t}`, '<path d="M7 5l12 7-12 7z" fill="currentColor" stroke="none"/>', it.key + ':play');
   play.onclick = () => listenAt(it);
   row.append(adjB, play);
@@ -886,57 +920,108 @@ function checkRow(it) {
     row.append(del);
   }
   li.append(row);
-  if (open) li.append(adjPanel(it));
   return li;
+}
+
+// F-057: the controls for the place that is open sit right under the waveform, level with its marking.
+function renderDock() {
+  const dock = $('adjDock'), it = app.openKey && app.snd?.ready ? places().find((x) => x.key === app.openKey) : null;
+  if (!it) { app.openKey = null; dock.hidden = true; dock.replaceChildren(); return; }
+  dock.replaceChildren(adjPanel(it));
+  dock.hidden = false;
+  placeDock();
+  syncPlaying();
+}
+
+/** Keeps the controls level with the marking, and its times up to date while an edge is dragged. */
+function placeDock() {
+  const dock = $('adjDock'), panel = dock.firstElementChild, sel = app.view?.selection;
+  if (dock.hidden || !panel || !sel) return;
+  const [a, b] = app.view.selX(), w = dock.clientWidth, half = panel.offsetWidth / 2, mid = Math.max(16, Math.min(w - 16, (Math.max(0, a) + Math.min(w, b)) / 2));
+  const left = Math.max(0, Math.min(w - 2 * half, mid - half));
+  panel.style.marginLeft = `${left}px`;
+  panel.style.setProperty('--tip', `${Math.max(18, Math.min(2 * half - 18, mid - left))}px`);
+  panel.querySelector('.adj-range').textContent = nb(`${fmtTime(sel[0], true)} – ${fmtTime(sel[1], true)} · ${(sel[1] - sel[0]).toFixed(1)} s`);
+}
+
+function textBtn(text, onclick, cls = '') {
+  const b = Object.assign(document.createElement('button'), { type: 'button', className: `btn btn-small ${cls}`, textContent: text });
+  b.onclick = onclick;
+  return b;
+}
+
+function closeDock() {
+  const key = app.openKey;
+  if (app.marked === key) app.view.setSelection(null);
+  app.openKey = null; app.sliding = false;
+  renderChecks();
+  if (key) $('checkList').querySelector(`[data-focus-key="${CSS.escape(key + ':adj')}"]`)?.focus({ preventScroll: true });
 }
 
 function adjPanel(it) {
   const p = document.createElement('div');
   p.className = 'adj-panel';
-  const note = document.createElement('span');
-  note.className = 'small muted';
-  note.textContent = 'Only affects this place. Press B to compare with the original.';
-  p.append(note);
-  for (const c of KIND_CTRLS[it.kind]) {
-    const d = CTRL[c], v = it.adj?.[d.key] ?? 0;
-    const lab = document.createElement('label');
-    lab.className = 'slider';
-    lab.innerHTML = `<span class="slider-head"><span></span><output class="num"></output></span><input type="range"><span class="slider-scale num"><span></span><span></span></span>`;
-    lab.querySelector('.slider-head > span').textContent = d.name;
-    const out = lab.querySelector('output');
-    out.textContent = nb(d.fmt(v));
-    const r = lab.querySelector('input');
-    Object.assign(r, { min: d.min, max: d.max, step: d.step, value: Math.max(d.min, Math.min(d.max, v)) });
-    r.dataset.focusKey = `${it.key}:${c}`;
-    const [lo, hi] = lab.querySelectorAll('.slider-scale span');
-    lo.textContent = d.lo; hi.textContent = d.hi;
-    r.addEventListener('input', () => {
-      const val = Number(r.value);
-      out.textContent = nb(d.fmt(val));
-      const id = ensureAdj(it);
-      app.edits.live((s) => { const a = s.adj.find((x) => x.id === id); if (a) a[d.key] = val; });
-    });
-    r.addEventListener('change', () => app.edits.endLive());
-    p.append(lab);
+  p.innerHTML = '<div class="adj-head"><b></b><span class="adj-range small muted num"></span></div>';
+  p.querySelector('b').textContent = it.label;
+  const ctrls = KIND_CTRLS[it.kind] || [];
+  if (ctrls.length) {
+    // F-056: hear only this part, once or over and over
+    const play = textBtn('Play this part', () => (app.range && app.player.playing ? stopPlayback() : playRange(app.view.selection)), 'adj-play');
+    play.dataset.focusKey = `${it.key}:part`;
+    const rep = textBtn('Repeat', () => { app.repeat = !app.repeat; rep.setAttribute('aria-pressed', String(app.repeat)); }, 'adj-repeat');
+    rep.setAttribute('aria-pressed', String(!!app.repeat));
+    rep.dataset.focusKey = `${it.key}:repeat`;
+    p.firstElementChild.append(play, rep);
+    const box = document.createElement('div');
+    box.className = 'adj-sliders';
+    p.append(box);
+    for (const c of ctrls) box.append(adjSlider(it, c));
   }
   const act = document.createElement('div');
   act.className = 'adj-actions';
-  const reset = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn-small', textContent: 'Reset' });
-  reset.onclick = () => { if (it.adj) app.edits.removeAdj(it.adj.id); };
-  const done = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn-small btn-primary', textContent: 'Done' });
-  done.onclick = () => { if (it.kind !== 'custom') app.checked.add(it.key); unmark(it); app.openKey = null; renderChecks(); scheduleSave(); };
   if (it.exact) {
     // A cough or a bang: take it out, or keep the length and make it silent
-    const finish = (text) => { app.checked.add(it.key); unmark(it); app.openKey = null; renderChecks(); scheduleSave(); toast(text, { label: 'Undo', run: undo }); };
-    const cut = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn-small', textContent: 'Cut out' });
-    cut.onclick = () => { app.edits.addCut(...(markOf(it) || it.exact)); finish(`${it.label} cut out`); };
-    const mute = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn-small', textContent: 'Make silent' });
-    mute.onclick = () => { app.edits.addMute(...(markOf(it) || it.exact)); finish(`${it.label} made silent, same length`); };
-    act.append(cut, mute);
+    const finish = (text) => { app.checked.add(it.key); closeDock(); scheduleSave(); toast(text, { label: 'Undo', run: undo }); };
+    act.append(textBtn('Cut out', () => { app.edits.addCut(...(markOf(it) || it.exact)); finish(`${it.label} cut out`); }),
+      textBtn('Make silent', () => { app.edits.addMute(...(markOf(it) || it.exact)); finish(`${it.label} made silent, same length`); }));
   }
-  act.append(reset, done);
+  if (it.kind === 'mute' || it.kind === 'custom') {
+    act.append(textBtn(it.kind === 'mute' ? 'Restore the sound' : 'Remove', () => {
+      closeDock(); app.edits.removeAdj(it.adj.id);
+      toast(it.kind === 'mute' ? 'Sound is back' : 'Adjustment removed', { label: 'Undo', run: undo });
+    }));
+  } else act.append(textBtn('Reset', () => { if (it.adj) app.edits.removeAdj(it.adj.id); }));
+  act.append(textBtn('Done', () => { if (it.n) app.checked.add(it.key); closeDock(); scheduleSave(); }, 'btn-primary'));
+  const note = document.createElement('span');
+  note.className = 'small muted';
+  note.textContent = it.kind === 'lost' ? 'Try less echo reduction here, and compare with Original.' : ctrls.length ? 'Drag the edges of the marking to change the length. Only this part is affected.' : 'Drag the edges of the marking to change the length.';
+  act.prepend(note);
   p.append(act);
   return p;
+}
+
+function adjSlider(it, c) {
+  const d = CTRL[c], v = it.adj?.[d.key] ?? 0;
+  const lab = document.createElement('label');
+  lab.className = 'slider';
+  lab.innerHTML = `<span class="slider-head"><span></span><output class="num"></output></span><input type="range"><span class="slider-scale num"><span></span><span></span></span>`;
+  lab.querySelector('.slider-head > span').textContent = d.name;
+  const out = lab.querySelector('output');
+  out.textContent = nb(d.fmt(v));
+  const r = lab.querySelector('input');
+  Object.assign(r, { min: d.min, max: d.max, step: d.step, value: Math.max(d.min, Math.min(d.max, v)) });
+  r.dataset.focusKey = `${it.key}:${c}`;
+  const [lo, hi] = lab.querySelectorAll('.slider-scale span');
+  lo.textContent = d.lo; hi.textContent = d.hi;
+  r.addEventListener('input', () => {
+    const val = Number(r.value);
+    app.sliding = true;      // the panel is not drawn again under the pointer
+    out.textContent = nb(d.fmt(val));
+    const id = ensureAdj(it);
+    app.edits.live((s) => { const a = s.adj.find((x) => x.id === id); if (a) a[d.key] = val; });
+  });
+  r.addEventListener('change', () => { app.sliding = false; app.edits.endLive(); });
+  return lab;
 }
 
 /** The adjustment region for a checklist item, created on first use. */
@@ -952,35 +1037,47 @@ function ensureAdj(it) {
 
 // F-051: a place that is chosen in the list is zoomed in on and marked. The marking can be changed on the waveform, and
 // what is done in the panel applies to it.
-const overlaps = ([a, b], [p, q]) => a < q && b > p;
+const overlaps = ([a, b], [p, q]) => a < q && b > p, sameRange = ([a, b], [p, q]) => Math.abs(a - p) < 0.001 && Math.abs(b - q) < 0.001;
 /** The part of the recording a place in the list is about. */
 function placeRange(it) { return it.adj ? [it.adj.a, it.adj.b] : it.exact ? [...it.exact] : [it.a, it.b]; }
 /** The marking for this place, or null when there is none. */
 function markOf(it) { return app.marked === it.key ? app.view.selection : null; }
-function markedItem() { return app.marked ? checkItems().find((x) => x.key === app.marked) : null; }
+function markedItem() { return app.marked ? places().find((x) => x.key === app.marked) : null; }
 function unmark(it) { if (markOf(it)) app.view.setSelection(null); }
 function focusPlace(it, zoom = true) {
   const [a, b] = markOf(it) || placeRange(it);
   if (zoom) app.view.centerOn((a + b) / 2, Math.max(6, 3 * (b - a)));
-  app.view.setSelection([a, b]);
   app.marked = it.key;
+  app.view.setSelection([a, b]);
 }
-/** The edges of an adjusted part were dragged: the adjustment follows. */
+/** The edges of the marking were changed: an adjusted part follows. Returns the marking to use. */
 function resizeAdj(from, to) {
   const r = markedItem()?.adj;
-  if (!r || Math.abs(r.a - from[0]) > 0.001 || Math.abs(r.b - from[1]) > 0.001) return;
-  app.edits.commit((s) => { const x = s.adj.find((y) => y.id === r.id); if (x) [x.a, x.b] = to; });
+  if (r && sameRange([r.a, r.b], from)) {
+    // Not shorter than an adjustment can be
+    const min = r.mute ? 0.05 : 0.2;
+    if (to[1] - to[0] < min) to = Math.abs(to[0] - from[0]) > 0.001 ? [Math.max(from[0], from[1] - min), from[1]] : [from[0], Math.min(from[1], from[0] + min)];
+    if (app.range) app.range = to;
+    app.edits.commit((s) => { const x = s.adj.find((y) => y.id === r.id); if (x) [x.a, x.b] = to; });
+  } else if (app.range) app.range = to;
+  return to;
 }
 
 function openCheck(key, scroll = false, zoom = true) {
-  if (!key && app.marked && app.marked === app.openKey) app.view.setSelection(null);
+  const it = places().find((x) => x.key === key);
+  if (!it) return;
+  app.sliding = false;
+  // Marked first, so the panel opens where the marking is
+  app.openKey = null;
+  focusPlace(it, zoom);
   app.openKey = key;
   renderChecks();
-  if (!key) return;
-  const it = checkItems().find((x) => x.key === key);
-  if (it) { focusPlace(it, zoom); seek(app.view.selection[0]); }
-  const li = $('checkList').querySelector(`li[data-key="${CSS.escape(key)}"]`);
-  if (scroll && li) { li.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); li.querySelector('input, button')?.focus({ preventScroll: true }); }
+  // The waveform and the controls both in view, also when the list is further down the page
+  $('waveWrap').scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  $('adjDock').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  $('adjDock').querySelector('input, button')?.focus({ preventScroll: true });
+  if (!app.player.playing) seek(app.view.selection[0]);
+  if (scroll) $('checkList').querySelector(`li[data-key="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
 function listenAt(it) {
@@ -1044,11 +1141,11 @@ function onEditsChanged() {
   renderLevels(segs);
   renderShares();
   syncSound();
-  if (!e.liveBefore || !document.activeElement?.closest('#checkList')) renderChecks();
+  if (!e.liveBefore || !app.sliding) renderChecks();
   if (app.view) app.view.draw();
   remeasure();
   scheduleSave();
-  if (app.player.playing) { const p = app.player.place(); playFrom(p?.t ?? app.playhead, p?.off ?? 0); }
+  if (app.player.playing) resume();
   onMethod();
 }
 
@@ -1149,8 +1246,14 @@ function restoreCut(i, text = 'Cut restored') {
   app.edits.removeCut(i);
   toast(text, { label: 'Undo', run: undo });
 }
-function undo() { if (app.edits.undo()) app.view.setSelection(null); }
-function redo() { if (app.edits.redo()) app.view.setSelection(null); }
+function undo() { if (app.edits.undo()) remark(); }
+function redo() { if (app.edits.redo()) remark(); }
+/** After undo or redo: the place that is open stays open with its range as it is now, any other marking goes. */
+function remark() {
+  const it = app.openKey && places().find((x) => x.key === app.openKey);
+  if (it) app.marked = it.key;
+  app.view.setSelection(it ? placeRange(it) : null);
+}
 
 // ------------------------------------------------------------------ playback
 const keptPosition = (t, off = 0) => app.edits.locate(t, off).pos;
@@ -1171,23 +1274,55 @@ function playFrom(t, off = 0) {
   if (!at.line.length) return;
   // At the very end: play from the start
   if (at.pos >= total - 0.05 || at.i >= at.line.length || (at.line[at.i].id === 'tail' && !(off > 0)) || (at.line[at.i].b === tail.end && t >= tail.end - 0.05)) { const x = at.line[0]; at = { ...at, i: 0, s: x.a ?? x.t, pos: 0 }; off = 0; }
+  app.range = null;
   app.player.play(at.s, at.line, () => {
-    $('playBtn').classList.remove('playing');
-    $('playBtn').setAttribute('aria-label', 'Play');
+    syncPlaying();
     setPlayhead(tail.at, tail.add);
     app.view.draw();
   }, { first: at.i, off: at.line[at.i].gap != null ? off : 0, tail });
-  $('playBtn').classList.add('playing');
-  $('playBtn').setAttribute('aria-label', 'Pause');
+  syncPlaying();
   tick();
+}
+/** F-056: plays only this part of the recording, as it is heard in the episode, from `from` in it. Repeat starts it over. */
+function playRange(range, from = null) {
+  if (!range) return;
+  const [a, b] = range, line = [];
+  for (const x of app.edits.timeline()) {
+    if (x.gap != null) { if (x.id !== 'tail' && x.t > a && x.t < b) line.push(x); } else if (x.b > a && x.a < b) line.push({ a: Math.max(a, x.a), b: Math.min(b, x.b) });
+  }
+  if (!line.some((x) => x.gap == null)) { toast('This part is cut out, so there is nothing to play'); return; }
+  let first = from == null ? 0 : line.findIndex((x) => x.gap == null && from >= x.a && from < x.b - 0.02);
+  if (first < 0) { first = 0; from = null; }
+  app.range = range;
+  app.player.play(from ?? line[first].a ?? line[first].t, line, () => {
+    if (app.repeat && app.range) { playRange(app.range); return; }
+    const back = app.range?.[0] ?? a;
+    app.range = null;
+    syncPlaying();
+    setPlayhead(back);
+    app.view.draw();
+  }, { first, tail: app.edits.tailInfo() });
+  syncPlaying();
+  tick();
+}
+/** Goes on playing from the same place after the sound or the edits changed. */
+function resume() {
+  const p = app.player.place(), t = p?.t ?? app.playhead;
+  if (app.range) playRange(app.range, t); else playFrom(t, p?.off ?? 0);
+}
+function syncPlaying() {
+  const on = !!app.player?.playing, part = on && !!app.range, b = $('adjDock').querySelector('.adj-play');
+  $('playBtn').classList.toggle('playing', on);
+  $('playBtn').setAttribute('aria-label', on ? 'Pause' : 'Play');
+  if (b) { b.textContent = part ? 'Stop' : 'Play this part'; b.classList.toggle('on', part); }
 }
 function stopPlayback() {
   if (!app.player) return;
   const p = app.player.place();
   app.player.stop();
   if (p) setPlayhead(p.t, p.off);
-  $('playBtn').classList.remove('playing');
-  $('playBtn').setAttribute('aria-label', 'Play');
+  app.range = null;
+  syncPlaying();
 }
 function togglePlay() {
   if (!app.snd) return;
@@ -1201,6 +1336,35 @@ function tick() {
   app.view.follow(p.t, p.off);
   app.view.draw();
   requestAnimationFrame(tick);
+}
+
+// F-058: click the clock and write a time to go there. It is the time in the finished episode, like the clock itself.
+function editClock() {
+  const f = $('clockInput');
+  f.value = $('clockNow').textContent;
+  $('clockNow').hidden = true; f.hidden = false; f.removeAttribute('aria-invalid');
+  f.focus(); f.select();
+}
+function leaveClock(focus) {
+  $('clockInput').hidden = true; $('clockNow').hidden = false;
+  if (focus) $('clockNow').focus({ preventScroll: true });
+}
+function onClockKey(e) {
+  e.stopPropagation();
+  if (e.key === 'Escape') { e.preventDefault(); leaveClock(true); return; }
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  const pos = parseTime($('clockInput').value), total = app.edits.keptDuration();
+  if (pos == null || pos > total) {
+    $('clockInput').setAttribute('aria-invalid', 'true'); $('clockInput').select();
+    toast(pos == null ? 'Write a time like 19:43' : nb(`The episode is ${fmtTime(total)} long`));
+    return;
+  }
+  const { t, off } = app.edits.whereIs(pos);
+  leaveClock(true);
+  seek(t, off);
+  const at = app.view.toAxis(t, off);
+  if (at < app.view.viewStart || at > app.view.viewEnd) app.view.centerOn(t);
 }
 
 // ------------------------------------------------------------------ export dialog
@@ -1474,7 +1638,7 @@ function tickCheck() {
 function markSelection(which) {
   const t = currentTime(), sel = app.view.selection;
   if (which === 'in') {
-    if (sel && t < sel[1] - 0.02) { app.view.setSelection([t, sel[1]]); return; }
+    if (sel && t < sel[1] - 0.02) { app.view.setSelection(resizeAdj(sel, [t, sel[1]])); return; }
     app.markIn = t;
     app.view.setSelection(null);
     const out = firstKey('selOut');
@@ -1483,7 +1647,7 @@ function markSelection(which) {
   }
   const a = sel ? sel[0] : app.markIn;
   if (a == null || t <= a + 0.02) { const k = firstKey('selIn'); toast(k ? `Press ${keys.label(k)} where the selection starts first` : 'Mark where the selection starts first'); return; }
-  app.view.setSelection([a, t]);
+  app.view.setSelection(sel ? resizeAdj(sel, [a, t]) : [a, t]);
   app.markIn = null;
 }
 
@@ -1501,6 +1665,8 @@ function runAction(id) {
     case 'backLong': jumpBy(-30); break;
     case 'fwdLong': jumpBy(30); break;
     case 'compare': if (!ready) return false; setMode(effectiveMode() === 'processed' ? 'original' : 'processed'); break;
+    case 'playSel': if (!app.view.selection) return false; app.range && app.player.playing ? stopPlayback() : playRange(app.view.selection); break;
+    case 'goTo': editClock(); break;
     case 'prevCheck': stepCheck(-1); break;
     case 'nextCheck': stepCheck(1); break;
     case 'tick': tickCheck(); break;

@@ -11,6 +11,7 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 
 ## Nuläge
 
+- 2026-12-27: Försvunna röster visas som Lost voice i To check (F-054, `lost.js`), Quiet, Loud och Laugh bara under More (B-059). Justeringar öppnas med ett klick i ljudvågen, med kontrollerna under den (`renderDock`), egen uppspelning (`playRange`) och tidskod i klockan (`editClock`) (F-055 till F-058).
 - 2026-12-27: Taket i mp3-exporten är −2 dB så att toppen håller sig under −1 efter kodningen (B-048).
 - 2026-12-27: Uppskattad andel av pratet per röst bredvid röstnamnen (F-053, `share.js`, `renderShares` i main.js).
 - 2026-12-26: To check visar mycket färre ställen, bedömda i det färdiga ljudet (B-050, `judge.js`). Ett valt ställe zoomas in och markeras, och markeringens kanter går att dra (F-051, `focusPlace` i main.js, `dragEdge` i wave.js).
@@ -33,7 +34,7 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 
 1. Användaren provar på sin Mac: Episod 6 med mindre eko (B-042, ingen ny körning av steg 2 behövs), tiden för steg 2 i ett nytt avsnitt (F-033, var cirka 15 min för 34 min), hostningar (slutet av Episod 5 utlovat som test) och redigeringsverktygen. Sedan beslut om valet Previous ska tas bort.
 2. B-044: testa spardialogen vid Export i Brave.
-3. B-050: användaren tyckte att de utpekade Quiet- och Loud-ställena inte behövde åtgärdas (2026-12-27), försvunna röster är större fel. Fortsätter i B-059 och F-054.
+3. Användaren lyssnar på Lost voice i hela ep 6 (F-054): är antalet lagom och är ställena riktiga? Gränserna finns i `LOST` i `js/engine/lost.js`.
 4. Användaren provar appen på sin Mac: tid för bearbetning, minne, sparad bearbetning.
 
 ## Decisions
@@ -60,6 +61,8 @@ Användarens beslut 2026-12-20:
 - Början och slutet klipps med knappar som användaren trycker på, inte automatiskt (2026-12-26, F-034).
 - Ljudet är klart som det är (2026-12-26): NVIDIA-modellen med skydd och ekorättning (varianten Mjukare), i mono. Stereo med rösterna isär och den utjämnade varianten Naturlig är provade och bortvalda.
 - Röst som ibland försvinner i ep 6 (B-049): appen ändras inte, ställena justeras för hand. Får tas upp igen om det behövs (användarens beslut 2026-12-27).
+- To check, Fewer (2026-12-27, B-059): bara försvunna röster, hostningar och smällar. Högt, lågt och skratt finns under More.
+- Justeringar (2026-12-27): kontrollerna direkt under ljudvågen, en del spelas en gång med Repeat som val, och en skriven tidskod gäller det färdiga avsnittets tid.
 - Röstandelen räknas på talet i det färdiga avsnittet, utan pauser, och visas bredvid röstnamnen (2026-12-27, F-053).
 - Export ger bara studioljudet, aldrig originalet. Trycker man Export innan bearbetningen är klar väntar exporten och körs när den är klar (användarens beslut 2026-12-25, B-027).
 - Förval och projekt sparas i webbläsaren utan cookie-ruta, eftersom inget lämnar datorn (användarens beslut 2026-12-21).

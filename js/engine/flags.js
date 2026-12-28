@@ -2,6 +2,7 @@
 
 import { SR, gauss, clip } from './dsp.js';
 import { VAD_HOP } from './vad.js';
+import { LOST } from './lost.js';
 
 const V = VAD_HOP / SR; // 32 ms
 
@@ -30,16 +31,16 @@ export const SENSITIVITY = { fewer: 1, more: 0 };
 export function findCandidates(an, g, coughs = []) {
   // Coughs (F-040): `exact` is the sound itself, for cutting it out or making it silent
   const c = coughs.map(({ a, b, p }) => ({ kind: 'cough', a, b, exact: [a, b], sev: sevOf(p, 0.2, 0.5) }));
-  // Quiet: speech in the recording that is hard to hear after processing
+  // Lost voice: speech in the recording that is hard to hear after processing
   const bad = new Float32Array(g.vadIn.length).map((v, k) => (v > 0.6 && g.vadOut[k] < 0.3 ? 1 : 0));
   // Share of speech frames lost around each moment (B-026: this is a share, 0–1; the old rule
   // counted frames and fired on a single lost 32 ms frame)
   const lostShare = gauss(bad, 5);
   for (const [a, b] of runs(lostShare.map((v) => v > 0.25), V, 0.25, 0.5)) {
     let pk = 0; for (let k = Math.floor(a / V); k < Math.ceil(b / V) && k < lostShare.length; k++) pk = Math.max(pk, lostShare[k]);
-    c.push({ kind: 'quiet', a, b, sev: Math.min(sevOf(pk, 0.5, 0.8), sevOf(b - a, 0.5, 1.0)) });
+    c.push({ kind: 'lost', gone: true, a, b, sev: Math.min(sevOf(pk, 0.5, 0.8), sevOf(b - a, 0.5, 1.0)) });
   }
-  // and very quiet speech in the recording (at least 10 dB under the usual speech level)
+  // Quiet: very quiet speech in the recording (at least 10 dB under the usual speech level)
   const K0 = g.d[0].length, Lq = gauss(new Float32Array(K0).map((_, k) => Math.max(g.d[0][k], g.d[1][k])), 4);
   const vq = (k) => g.vadIn[Math.min(g.vadIn.length - 1, Math.floor(k * 0.05 / V))];
   const sp = []; for (let k = 0; k < K0; k += 4) if (vq(k) > 0.6) sp.push(Lq[k]);
@@ -74,14 +75,20 @@ export function findCandidates(an, g, coughs = []) {
   return c;
 }
 
+/** F-054: the places from findLost() as candidates. */
+export const lostCandidates = (list) => (list || []).map(({ a, b, score }) => ({ kind: 'lost', a, b, sev: sevOf(score, LOST.more, LOST.fewer) }));
+
+// B-059: seldom anything to fix, so these are listed under "More" only
+const MORE_ONLY = ['quiet', 'loud', 'laugh'];
+
 /** The places to list for a sensitivity ('fewer' or 'more'): one flag per place, numbered by time. */
 export function pickFlags(cands, sens = 'fewer') {
-  const line = SENSITIVITY[sens] ?? 1;
-  const flags = cands.filter((f) => f.sev >= line).sort((p, q) => p.a - q.a);
+  const line = SENSITIVITY[sens] ?? 1, group = (f) => (f.kind === 'cough' || f.kind === 'lost' ? f.kind : '');
+  const flags = cands.filter((f) => f.sev >= line && (sens !== 'fewer' || !MORE_ONLY.includes(f.kind))).sort((p, q) => p.a - q.a);
   const out = [];
   for (const f of flags) {
-    // Neighbours become one place, but a cough stays a place of its own
-    const l = out.findLast((q) => (q.kind === 'cough') === (f.kind === 'cough'));
+    // Neighbours become one place, but a cough or a lost voice stays a place of its own
+    const l = out.findLast((q) => group(q) === group(f));
     if (l && f.a < l.b + 1) {
       l.b = Math.max(l.b, f.b + 0.3);
       if (f.sev > l.sev) { l.kind = f.kind; l.sev = f.sev; l.at = f.a; l.exact = f.exact; }
@@ -97,8 +104,9 @@ export function pickFlags(cands, sens = 'fewer') {
 /** Kept for callers that want one step: the "Fewer" list. */
 export const findFlags = (an, g, sens = 'fewer') => pickFlags(findCandidates(an, g), sens);
 
-export const KIND_LABEL = { cough: 'Cough', quiet: 'Quiet', loud: 'Loud', bang: 'Bang', laugh: 'Laugh' };
+export const KIND_LABEL = { lost: 'Lost voice', cough: 'Cough', quiet: 'Quiet', loud: 'Loud', bang: 'Bang', laugh: 'Laugh' };
 export const KIND_HELP = {
+  lost: 'A voice may be turned down too much',
   cough: 'A cough or throat clearing',
   quiet: 'Quiet speech, check that it can be heard',
   loud: 'Much louder than around it',

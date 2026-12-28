@@ -40,9 +40,9 @@ export async function judge(snd, cands, st, isStale = () => false) {
   if (talk.length < 20) return cands;
   const usual = upper(talk), out = [];
   for (const [i, c] of cands.entries()) {
-    if (!['quiet', 'loud', 'laugh'].includes(c.kind) || c.sev < 0) { out.push(c); continue; }
+    if (!(c.gone || ['quiet', 'loud', 'laugh'].includes(c.kind)) || c.sev < 0) { out.push(c); continue; }
     const all = levels(snd, st, c.a, c.b), said = all.filter((x) => x.talk), v = c.kind === 'laugh' || said.length < 3 ? all : said;
-    const sev = v.length ? standOut(c.kind, upper(v) - usual) : c.sev;
+    const sev = v.length ? standOut(c.gone ? 'quiet' : c.kind, upper(v) - usual) : c.sev;
     out.push({ ...c, sev });
     if (i % 8 === 7) { await rest(); if (isStale()) return null; }
   }

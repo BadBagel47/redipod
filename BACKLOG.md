@@ -5,20 +5,7 @@ Bakgrund och ljudkrav: [docs/plan.md](docs/plan.md)
 
 ## Proposed runs
 
-Prioriterat för: det användaren senast bad om
-
-- **A** – stark modell, medel nivå – Enklare justeringar i tidslinjen
-  - F-055 – Klicka på en justering i tidslinjen och dra i kanterna för att ändra längden, även för tystade partier
-  - F-056 – Spela bara den markerade justeringen
-  - F-057 – Visa kontrollerna intill markeringen i stället för i högerspalten
-  - F-058 – Skriv en tidskod för att ställa spelhuvudet där
-  - Fråga (F-056): Ska den spelas en gång eller om och om igen? Rekommendation: en gång, med en Repeat-knapp bredvid.
-  - Fråga (F-057): Var ska kontrollerna ligga? Rekommendation: direkt under ljudvågen, i höjd med markeringen, så att de aldrig täcker ljudvågen.
-  - Fråga (F-058): Vilken tid ska tidskoden gälla? Rekommendation: det färdiga avsnittets tid, samma som klockan vid Play och den exporterade filen.
-- **B** – stark modell, hög nivå – Röster som dämpas av misstag
-  - F-054 – En egen sort i To check för ställen där en röst försvinner, i avsnitt där båda mickarna hör båda rösterna; ställen nära varandra slås ihop
-  - B-059 – Visa Quiet, Loud och Laugh bara i More, så att Fewer visar det som verkligen behöver åtgärdas
-  - Fråga (B-059): Ska de tre sorterna flyttas till More eller tas bort helt? Rekommendation: flyttas till More.
+Inga grupper väntar.
 
 Agentens förslag: F-043 (fungera bra för fler inspelningar)
 
@@ -27,12 +14,6 @@ Agentens förslag: F-043 (fungera bra för fler inspelningar)
 | ID | Prioritet | Status | Beskrivning |
 |---|---|---|---|
 | B-044 | Medel | Öppen, väntar på test i Brave | Spardialogen kommer inte direkt när användaren trycker på Export (2026-12-26, F-041). Trolig orsak: webbläsaren saknar showSaveFilePicker (Brave har den avstängd som standard; Safari och Firefox saknar den). Ska testas med Brave (användaren 2026-12-27). Test: Export som vanligt, sedan igen med brave://flags/#file-system-access-api på Enabled och Brave omstartad. Kontrollera även att det inte är en gammal sparad version av sidan. |
-| F-054 | Medel | Pågår 2026-12-27, claude/exciting-faraday-mesv8n | Ställen där en röst dämpas av misstag finns inte i To check (användaren 2026-12-27: "Ställen som vi tittat på där rösterna dämpas av misstag finns dock inte med där. Går det, eller är det svårt att urskilja?"), t.ex. 18:46 och 19:43 i ep 6 (B-049). I dag hittas bara tal som försvinner helt (`vadIn` hög, `vadOut` låg i flags.js); när den andra rösten fortsätter märks inget. Hål i spektrum räcker inte: 120 ställen över 6 dB på 12,5 min, och 18:46 avviker inte från resten. Ny idé: undersök det borttagna ljudet (mix minus modellens utgång) och ta med stället om det är tydligt tal med en annan tonhöjd än rösten som är kvar (vid 19:43 cirka 190 Hz, den ljusa rösten). Bör gå att räkna på det sparade resultatet utan ny körning av steg 2. Svagt när rösterna har liknande tonhöjd. Ändrar inte ljudet, så beslutet i B-049 gäller. Undersökt 2026-12-27 (docs/plan.md): riktningen mellan mickarna är ett bättre mått än tonhöjden; 19:43 hittas, 18:46 inte. Användaren har lyssnat på de tolv tydligaste: 2, 4, 6, 7, 11 och 12 är tydliga, "men det märks mindre även på några andra". 6 och 7 är samma ställe. Målet minst hälften är alltså nått. |
-| F-055 | Medel | Pågår 2026-12-27, claude/exciting-faraday-mesv8n | "Jag skulle vilja kunna redigera längden på inlagda adjustments" (användaren 2026-12-27). Kanterna går redan att dra, men bara när justeringen är öppnad i To check (F-051, `resizeAdj`); inget i tidslinjen visar det och bandet går inte att välja där. Tystade partier (`mute`) finns inte i `checkItems` och går inte att ändra alls. |
-| F-056 | Medel | Pågår 2026-12-27, claude/exciting-faraday-mesv8n | "Och välja att endast spela markerad adjustment" (användaren 2026-12-27). I dag spelar Listen från 1 s före och fortsätter. |
-| F-057 | Medel | Pågår 2026-12-27, claude/exciting-faraday-mesv8n | "När jag gör en ajdustment vore det bra om kontrollerna fanns närmare markeringen, nu ligger de i spalten till höger" (användaren 2026-12-27). Panelen (`adjPanel`) ligger i To check-listan. |
-| F-058 | Medel | Pågår 2026-12-27, claude/exciting-faraday-mesv8n | "Jag skulle vilja kunna ställa hvuudet vid en vald tidskod" (användaren 2026-12-27). Klicka på klockan och skriv t.ex. 19:43. Klockan visar det färdiga avsnittets tid (`keptPosition`), men linjalen och To check visar inspelningens tid, så de skiljer sig när något är klippt i början. `Edits.whereIs()` räknar om. |
-| B-059 | Medel | Pågår 2026-12-27, claude/exciting-faraday-mesv8n | Quiet och Loud i To check pekar ut ställen som inte behöver åtgärdas (användaren 2026-12-27 om B-050: "var inga direkta fel som jag tyckte behövde åtgärdas. De som du hittat här är större fel", om försvunna röster i F-054). Förslag: Fewer visar försvunna röster, tal som försvinner helt, hostningar och Bang; Quiet, Loud och Laugh visas bara i More. |
 | F-043 | Medel | Agentens förslag | Gör ljudkedjan mindre beroende av användarens egna avsnitt (fråga från användaren 2026-12-26). Fasta värden som är inställda på ep 1–2: tonkurvan per röst (EQ i mix.js) och mickarnas nivåskillnad (BIAS 1,5 dB). Gränserna för skydden i steg 2 är inställda på utdrag ur ep 1, 3, 5 och 6. Åtgärd: mät tonkurva och mickskillnad i varje inspelning, och prova hela kedjan på fritt licensierade inspelningar med andra röster, rum, mickar och antal personer. Ep 2 och 4 kan användas som kontroll, de har inte använts för inställningarna i steg 2. |
 | D-003 | Hög | Klar 2026-12-21 | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
 
@@ -47,6 +28,12 @@ Agentens förslag: F-043 (fungera bra för fler inspelningar)
 
 ## Done
 
+- 2026-12-27: F-054 klar, inte provad av användaren. Ny sort i To check: Lost voice (`js/engine/lost.js`). Räknar per röst, efter fördröjningen mellan mickarna, hur mycket modellen tagit bort. Bara i inspelningar där båda mickarna hör båda rösterna och modellen används. I biten av ep 6 (12,5 min) ger Fewer 16 ställen, med alla fem som användaren hörde tydligt, och More 28, även 18:46. Fem av de 16 har användaren inte lyssnat på: 16:45, 17:15, 21:23, 22:11 och 24:31. Räknas ut i bakgrunden när studioljudet är klart och sparas med projektet. Tal som försvinner helt har också den här sorten. Ep 1–5 (en mick per person) behöver ett annat mått.
+- 2026-12-27: F-055 klar. "Jag skulle vilja kunna redigera längden på inlagda adjustments" (användaren). Klick på en justering eller ett tystat parti i ljudvågen öppnar det, och kanterna går att dra. Ångra ändrar tillbaka utan att stänga.
+- 2026-12-27: F-056 klar. "Och välja att endast spela markerad adjustment" (användaren). Play this part (P) spelar bara den delen, en gång eller om och om igen med Repeat. Reglagen går att dra medan den spelas.
+- 2026-12-27: F-057 klar. "När jag gör en ajdustment vore det bra om kontrollerna fanns närmare markeringen" (användaren). Kontrollerna ligger direkt under ljudvågen, i höjd med markeringen (`renderDock`, `placeDock`).
+- 2026-12-27: F-058 klar. "Jag skulle vilja kunna ställa hvuudet vid en vald tidskod" (användaren). Klicka på klockan (T) och skriv t.ex. 19:43, 1943 eller 1:02:03. Gäller det färdiga avsnittets tid.
+- 2026-12-27: B-059 klar. Quiet, Loud och Laugh visas bara under More. Fewer visar Lost voice, Cough och Bang.
 - 2026-12-27: B-048 klar. Toppen i exporterad mp3 blev −0,5 dBFS i hela ep 6. Taket är nu −2 dB för mp3 och fortfarande −1 dB för wav (`doExport`, `finishTrack`). Mätt på sju röster från LibriSpeech: kodningen höjer toppen med upp till 0,8 dB (mest vid 64 kbps), och med det nya taket hamnar alla under −1,7 dB. Ljudstyrkan i förvalen är oförändrad; egna förval på −14 LUFS blir 0,1–0,5 dB svagare. smoke.py kontrollerar toppen. Inte mätt på ep 6 igen.
 - 2026-12-27: F-052 klar. Arbetsflödet archive-branches.yml tar bort brancherna i .github/archive-branches.txt. claude/fervent-maxwell-fh84lo är borttagen; claude/sound-test behålls.
 - 2026-12-27: F-053 klar. "Skulle vilja ha med där man ser uppskattad procent som rösterna tar upp i podden" (användaren). Bredvid varje röstnamn står "~63 % of talk" när steg 1 av bearbetningen är klart (`js/engine/share.js`). Räknar bara tal i det färdiga avsnittet, utan pauser och tystade partier, och ändras när något klipps eller ångras. När båda pratar samtidigt delas tiden som i mixen. Visas inte för mono, eller när mickarna hör båda och rösterna inte går att skilja åt. Provat på LibriSpeech (CC BY 4.0) med två röster i ordning och omvänd ordning, en mick per person och delade mickar: rösten följer med när de byter plats, avvikelsen mot känd klipplängd 3–6 procentenheter, mest för att personerna pausar olika mycket.

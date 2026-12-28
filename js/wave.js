@@ -31,7 +31,7 @@ export class WaveView {
     const v = (n) => cs.getPropertyValue(n).trim();
     this.col = { v1: v('--voice-1'), v2: v('--voice-2'), shade: v('--shade'), accent: v('--accent'), cut: v('--cut'),
       cutSoft: v('--cut-soft'), playhead: v('--playhead'), muted: v('--muted'), line: v('--line-strong'), adj: v('--adj'), gap: v('--gap'), move: v('--move'),
-      quiet: v('--flag-quiet'), loud: v('--flag-loud'), bang: v('--flag-loud'), cough: v('--flag-cough'), laugh: v('--flag-laugh'), custom: v('--adj') };
+      quiet: v('--flag-quiet'), loud: v('--flag-loud'), bang: v('--flag-loud'), cough: v('--flag-cough'), lost: v('--flag-lost'), laugh: v('--flag-laugh'), custom: v('--adj') };
   }
 
   // Axis: the source timeline, with cuts left out when folded and with room for silences that were put in.
@@ -175,6 +175,8 @@ export class WaveView {
     this.draw();
     this.hooks.onSelection?.(this.selection);
   }
+  /** The adjusted or silenced part at recording time t; the shortest one where they overlap. */
+  adjAt(t) { return this.edits.state.adj.filter((r) => t >= r.a && t < r.b).sort((p, q) => (p.b - p.a) - (q.b - q.a))[0] || null; }
   /** Pixels of the selection's two edges. */
   selX() { return [this.timeToX(this.selection[0]), this.axisToX(this.toAxisEnd(this.selection[1]))]; }
   /** The selection when one edge (0 or 1) is dragged to pixel x. It stays within a stretch that is whole in the recording. */
@@ -377,10 +379,13 @@ export class WaveView {
       if (a == null || (r.mute && b - a < 30)) continue;
       const chip = document.createElement('div');
       chip.className = 'chip chip-adj';
-      chip.innerHTML = '<span class="num"></span><button type="button" class="x">×</button>';
-      chip.children[0].textContent = this.hooks.adjLabel(r);
-      chip.querySelector('button').onclick = () => this.hooks.onRemoveAdj(r.id);
-      chip.querySelector('button').setAttribute('aria-label', `Remove ${r.mute ? 'silenced part' : 'adjustment'} at ${fmtTime(r.a)}`);
+      chip.innerHTML = '<button type="button" class="open num"></button><button type="button" class="x">×</button>';
+      const [open, x] = chip.children;
+      open.textContent = this.hooks.adjLabel(r);
+      open.setAttribute('aria-label', `${r.mute ? 'Silenced part' : 'Adjustment'} at ${fmtTime(r.a)}: ${this.hooks.adjLabel(r)}. Change it`);
+      open.onclick = () => this.hooks.onOpenAdj(r.id);
+      x.onclick = () => this.hooks.onRemoveAdj(r.id);
+      x.setAttribute('aria-label', `Remove ${r.mute ? 'silenced part' : 'adjustment'} at ${fmtTime(r.a)}`);
       place(chip, a, 160);
       chip.style.top = 'auto'; chip.style.bottom = '50px';
     }
@@ -498,7 +503,8 @@ export class WaveView {
     el.addEventListener('pointermove', (e) => {
       if (this.drag) return;
       if (this.placing) { this.placeX = localX(e); el.style.cursor = ''; this.draw(); return; }
-      el.style.cursor = this.hitHandle(localX(e)) ? 'ew-resize' : '';
+      const x = localX(e);
+      el.style.cursor = this.hitHandle(x) ? 'ew-resize' : this.adjAt(this.xToTime(x)) ? 'pointer' : '';
     });
     el.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || e.target.closest('button')) return;
@@ -547,13 +553,18 @@ export class WaveView {
       if (!d) return;
       this.drag = null;
       if (d.kind === 'select') {
-        if (!d.moved) { this.setSelection(null); this.hooks.onSeek(d.anchor, d.place.off); }
+        if (!d.moved) {
+          if (!this.hooks.keepSelection?.()) this.setSelection(null);
+          this.hooks.onSeek(d.anchor, d.place.off);
+          // F-055: a click on an adjusted or silenced part opens it
+          const r = d.place.block ? null : this.adjAt(d.anchor);
+          if (r) this.hooks.onOpenAdj(r.id);
+        }
         else this.setSelection(this.selection);
       } else if (d.kind === 'edge') {
         if (!d.moved) { const p = this.at(this.xToAxis(d.x0)); this.hooks.onSeek(p.t, p.off); }
         else {
-          this.setSelection(this.selection);
-          if (this.selection) this.hooks.onSelectionEdge?.(d.sel0, this.selection);
+          this.setSelection(this.hooks.onSelectionEdge?.(d.sel0, this.selection) ?? this.selection);
         }
       } else if (d.kind === 'block') { this.hooks.onGapDone(); if (d.all) this.centerOn(0, Infinity); }
       else if (d.kind === 'start') this.hooks.onTrim('start', d.value);

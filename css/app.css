@@ -27,6 +27,7 @@
   --flag-loud: #d9572c;
   --flag-laugh: #11888a;
   --flag-cough: #a83279;
+  --flag-lost: #7d8c00;
   --radius: 14px;
   --radius-sm: 10px;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -59,6 +60,7 @@
     --flag-loud: #ff8a65;
     --flag-laugh: #63d2d4;
     --flag-cough: #f28ac9;
+    --flag-lost: #cddb4a;
   }
 }
 
@@ -255,7 +257,12 @@ button, .btn, [role="button"] { -webkit-user-select: none; user-select: none; -w
 .play .icon { width: 22px; height: 22px; fill: currentColor; stroke: none; grid-area: 1 / 1; }
 .play .icon-pause, .play.playing .icon-play { display: none; }
 .play.playing .icon-pause { display: block; }
-.clock { font-size: 1.25rem; font-weight: 600; }
+.clock { display: inline-flex; align-items: center; gap: .3em; font-size: 1.25rem; font-weight: 600; }
+#clockNow { min-height: 44px; padding: 0 6px; margin-left: -6px; font: inherit; color: inherit; background: none; border: 0; border-radius: 8px; cursor: pointer; text-decoration: underline dotted var(--muted) 1px; text-underline-offset: 5px; }
+#clockNow:active { background: var(--sunken); }
+@media (hover: hover) { #clockNow:hover { background: var(--sunken); } }
+#clockInput { width: 5.2em; min-height: 44px; padding: 0 6px; margin-left: -6px; font: inherit; font-variant-numeric: tabular-nums; color: inherit; background: var(--sunken); border: 1px solid var(--line-strong); border-radius: 8px; }
+#clockInput[aria-invalid="true"] { border-color: var(--cut); }
 .keys { flex-basis: 100%; margin-top: 0; }
 
 .edits { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
@@ -321,10 +328,18 @@ input[type="range"]:disabled { cursor: default; opacity: .5; }
 .checks .btn-icon { width: 40px; min-height: 40px; }
 .checks .btn-icon[aria-pressed="true"] { background: var(--ok); border-color: var(--ok); color: var(--card); }
 .checks .btn-icon[aria-expanded="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.adj-panel { display: grid; gap: 12px; padding: 10px 12px 12px; border-top: 1px solid var(--line); }
+/* F-057: right under the waveform, with a tip that points at the marking */
+.adj-dock { margin-top: 8px; }
+.adj-panel { position: relative; display: grid; gap: 12px; width: min(100%, 680px); padding: 12px 14px; background: var(--card); border: 1px solid var(--accent); border-radius: var(--radius-sm); animation: pop .18s ease-out; }
+.adj-panel::before { content: ""; position: absolute; top: -6px; left: var(--tip, 50%); width: 10px; height: 10px; margin-left: -5px; rotate: 45deg; background: var(--card); border: solid var(--accent); border-width: 1px 0 0 1px; }
 .adj-panel .slider-head { font-weight: 400; }
-.adj-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.adj-actions .btn { flex: 1 0 auto; }
+.adj-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.adj-range { flex: 1 1 auto; }
+.adj-play { min-width: 8.5em; }
+.adj-repeat[aria-pressed="true"], .adj-play.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.adj-sliders { display: grid; align-items: end; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 20px; }
+.adj-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.adj-actions > span { flex: 1 1 220px; }
 .pin {
   position: absolute; bottom: 8px; width: 24px; height: 24px; transform: translateX(-50%); padding: 0;
   border: 0; border-radius: 50%; color: #121417; font-size: .6875rem; font-weight: 700; cursor: pointer; animation: pop .18s ease-out;
@@ -337,6 +352,7 @@ input[type="range"]:disabled { cursor: default; opacity: .5; }
 .move-bar[hidden] { display: none; }
 .wave-wrap.placing { cursor: crosshair; }
 .chip-gap { background: var(--card); border-color: var(--gap); color: var(--text); }
+.chip-adj .open { padding: 0 6px; background: transparent; color: var(--text); font-weight: 400; }
 .chip-gap .x, .chip-adj .x { min-width: 30px; padding: 0; background: transparent; color: var(--muted); font-size: 1rem; }
 .chip-sel button.alt { background: var(--sunken); color: var(--text); }
 

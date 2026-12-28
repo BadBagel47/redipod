@@ -13,6 +13,8 @@ export const ACTIONS = [
   { id: 'backLong', group: 0, label: 'Back 30 seconds', keys: ['Shift+ArrowLeft'] },
   { id: 'fwdLong', group: 0, label: 'Forward 30 seconds', keys: ['Shift+ArrowRight'] },
   { id: 'compare', group: 0, label: 'Original or processed', keys: ['B'] },
+  { id: 'playSel', group: 0, label: 'Play only the selection', keys: ['P'] },
+  { id: 'goTo', group: 0, label: 'Go to a time', keys: ['T'] },
   { id: 'prevCheck', group: 1, label: 'Previous place', keys: ['ArrowUp'] },
   { id: 'nextCheck', group: 1, label: 'Next place', keys: ['ArrowDown'] },
   { id: 'tick', group: 1, label: 'Tick off this place', keys: ['C'] },

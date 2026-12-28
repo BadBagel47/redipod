@@ -119,6 +119,48 @@ def main():
         page.click('#checkList li:has-text("Cough") button[aria-label*="djust"]')
         page.click('#checkList li:has-text("Cough") button[aria-label*="djust"]'); page.click('.adj-panel button:has-text("Cut out")')
         assert [28, 28.4] in st()['cuts']; page.keyboard.press('Control+z'); assert abs(kept() - before) < 0.001
+        # F-055: a click on the silenced part opens it under the waveform, and its edges can be dragged; one undo step each
+        page.keyboard.press('Escape'); page.evaluate('redipod.view.centerOn(24.5, 10); window.scrollTo(0, 0)'); page.wait_for_timeout(300)
+        r0 = page.locator('#waveWrap').bounding_box(); spot = lambda t: (r0['x'] + page.evaluate(f'redipod.view.timeToX({t})'), r0['y'] + 90)
+        page.mouse.click(*spot(24.6)); page.wait_for_timeout(300)
+        r0 = page.locator('#waveWrap').bounding_box()
+        assert page.is_visible('#adjDock') and 'Silenced part' in page.inner_text('#adjDock') and view()['sel'] == [24, 25], (page.inner_text('#adjDock'), view())
+        page.screenshot(path=os.path.join(tmp, 'mute-open.png'))
+        d0, w0 = page.locator('#adjDock .adj-panel').bounding_box(), page.locator('#waveWrap').bounding_box()
+        assert 0 < d0['y'] - w0['y'] - w0['height'] < 60 and d0['x'] <= spot(24.5)[0] <= d0['x'] + d0['width'], (d0, w0)
+        moved = edge(1, 60, 90); mute = next(x for x in st()['adj'] if x.get('mute'))
+        assert mute['a'] == 24 and abs(mute['b'] - 25 - moved) < 0.02 and abs(kept() - before) < 0.001 and page.is_visible('#adjDock'), (mute, moved)
+        edge(1, page.evaluate('((x) => x[0] - x[1] + 1)(redipod.view.selX())'), 90); assert abs(next(x for x in st()['adj'] if x.get('mute'))['b'] - 24.05) < 0.001, st()['adj']   # never dragged away
+        page.keyboard.press('Control+z'); page.keyboard.press('Control+z'); assert view()['sel'] == [24, 25] and page.is_visible('#adjDock'), view()
+        page.click('#adjDock button:has-text("Done")'); assert not page.is_visible('#adjDock') and view()['sel'] is None
+        # F-056 and F-057: an adjustment of my own, its controls, and only that part is played, once or repeated
+        page.evaluate('redipod.view.setSelection([27, 28.2])'); page.click('.chip-sel button:has-text("Adjust")'); page.wait_for_timeout(300)
+        assert page.locator('#adjDock input[type=range]').count() == 3 and page.locator('#checkList .adj-panel').count() == 0
+        page.screenshot(path=os.path.join(tmp, 'dock.png'))
+        def heard(ms):
+            out = []
+            for _ in range(ms // 60): out.append(page.evaluate('redipod.player.position()')); page.wait_for_timeout(60)
+            return [x for x in out if x is not None]
+        page.click('.adj-play'); assert page.inner_text('.adj-play') == 'Stop'; seen = heard(2400)
+        assert seen and min(seen) >= 26.99 and max(seen) <= 28.21 and max(seen) > 27.9 and not page.evaluate('redipod.player.playing'), seen
+        assert abs(page.evaluate('redipod.playhead') - 27) < 0.01 and page.inner_text('.adj-play') == 'Play this part'
+        page.click('.adj-repeat'); page.click('.adj-play'); seen = heard(3000)
+        assert page.evaluate('redipod.player.playing') and sum(y < x - 0.5 for x, y in zip(seen, seen[1:])) >= 1 and max(seen) <= 28.21, seen
+        set_range(page, '#adjDock input[type=range]', 3); seen = heard(1500)      # changing the sound goes on with the same part
+        assert page.evaluate('redipod.player.playing') and min(seen) >= 26.99 and max(seen) <= 28.21, seen
+        assert next(x for x in st()['adj'] if x['a'] == 27)['level'] == 3
+        page.evaluate('document.activeElement.blur()'); page.keyboard.press(' '); assert not page.evaluate('redipod.player.playing')
+        page.click('.adj-repeat'); page.click('.chip-adj .open:has-text("+3 dB")'); assert page.is_visible('#adjDock')
+        page.keyboard.press('p'); page.wait_for_timeout(200); assert page.evaluate('redipod.player.playing') and page.inner_text('.adj-play') == 'Stop'; page.keyboard.press('p')
+        page.click('#adjDock button:has-text("Remove")'); assert not page.is_visible('#adjDock') and len(st()['adj']) == n
+        # F-058: a written time in the finished episode, here with the start moved
+        page.click('#clockNow'); page.fill('#clockInput', '0:99'); page.keyboard.press('Enter')
+        assert page.get_attribute('#clockInput', 'aria-invalid') == 'true'
+        page.fill('#clockInput', '59:00'); page.keyboard.press('Enter'); assert 'long' in page.inner_text('#toast')
+        page.fill('#clockInput', '0:09'); page.keyboard.press('Enter')
+        assert page.inner_text('#clockNow') == '0:09' and not page.is_visible('#clockInput'), page.inner_text('#clockNow')
+        assert abs(page.evaluate('redipod.playhead') - page.evaluate('redipod.edits.whereIs(9).t')) < 0.001
+        page.evaluate('document.activeElement.blur()'); page.keyboard.press('t'); assert page.is_visible('#clockInput'); page.keyboard.press('Escape'); assert page.inner_text('#clockNow') == '0:09'
         # Shorten pauses, restore them
         page.click('#pausesBtn'); page.wait_for_timeout(300); page.screenshot(path=os.path.join(tmp, 'pauses.png'))
         assert '1 pause' in page.inner_text('#pauseFound').replace('\xa0', ' '), page.inner_text('#pauseFound')

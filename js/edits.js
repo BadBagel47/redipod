@@ -249,6 +249,21 @@ export class Edits {
   }
 }
 
+/**
+ * A written time in seconds, or null: 19:43, 1:02:03 or 19:43.5. Phone keypads have no colon, so 1943 and 19.43
+ * are 19:43 too, while 45 is 45 seconds and 45.5 is 45.5 seconds.
+ */
+export function parseTime(text) {
+  let s = String(text).trim().replace(',', '.');
+  if (/^\d{1,3}\.\d\d$/.test(s)) s = s.replace('.', ':');
+  else if (/^\d{3,6}$/.test(s)) s = s.replace(/(\d\d)$/, ':$1').replace(/^(\d+)(\d\d):/, (m, h, mm) => (h ? `${h}:${mm}:` : m));
+  const m = /^(?:(?:(\d+):)?(\d+):)?(\d+(?:\.\d*)?)$/.exec(s);
+  if (!m) return null;
+  const [h, min, sec] = [m[1], m[2], m[3]].map((v) => Number(v || 0));
+  if ((m[2] && sec >= 60) || (m[1] && min >= 60)) return null;
+  return h * 3600 + min * 60 + sec;
+}
+
 export function fmtTime(t, precise = false) {
   if (!isFinite(t)) return '–';
   t = Math.max(0, t);
