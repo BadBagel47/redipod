@@ -5,7 +5,13 @@ Bakgrund och ljudkrav: [docs/plan.md](docs/plan.md)
 
 ## Proposed runs
 
-Inga grupper väntar.
+Prioriterat för: synliga fel först
+
+- **A** – standardmodell, medel nivå – Inget hoppar eller fladdrar
+  - B-063 – Exportrutan ska ligga still när ett förval eller format väljs
+  - B-064 – Ljudvågen ska behålla sin bredd när Fewer eller More väljs, och övriga små hopp
+  - F-065 – Ett test som går igenom alla knappar och reglage och stoppar nya fladder, och en projektregel
+  - Fråga (F-065): Får regeln läggas in i projektets AGENTS.md? Förslag: "Nothing that is already on screen may fade in again, blink or jump when something else changes. Lists are drawn with keepRows, and new controls are added to tests/steady.py." Rekommendation: ja.
 
 Agentens förslag: F-043 (fungera bra för fler inspelningar), F-062 (Edits syns utan att rulla förbi hela To check)
 
@@ -14,6 +20,9 @@ Agentens förslag: F-043 (fungera bra för fler inspelningar), F-062 (Edits syns
 | ID | Prioritet | Status | Beskrivning |
 |---|---|---|---|
 | B-044 | Medel | Öppen, väntar på test i Brave | Spardialogen kommer inte direkt när användaren trycker på Export (2026-12-26, F-041). Trolig orsak: webbläsaren saknar showSaveFilePicker (Brave har den avstängd som standard; Safari och Firefox saknar den). Ska testas med Brave (användaren 2026-12-27). Test: Export som vanligt, sedan igen med brave://flags/#file-system-access-api på Enabled och Brave omstartad. Kontrollera även att det inte är en gammal sparad version av sidan. |
+| B-063 | Hög | Öppen, väntar på go-ahead | "När jag trycker på en preset så fladdrar det också" (användaren 2026-12-28, med bild). Största delen var B-060 (listorna bakom rutan tonades in på nytt) och är borta. Kvar: rutan är centrerad och blir 60 px lägre för WAV, när raden Bit rate göms, så allt hoppar 30 px. Förvalsknapparna byggs om vid varje val och tappar hovring och fokus. |
+| B-064 | Medel | Öppen, väntar på go-ahead | Hittat i genomgången av alla kontroller 2026-12-28 ("Kan du kolla om det finns fler liknande problem?", användaren): (1) Fewer/More ändrar högerspaltens bredd efter textlängden, så att ljudvågen blir 52 px smalare eller bredare; (2) kortet med reglagen växer 4 px när Voice balance dras; (3) markörer och rutor i ljudvågen tonas in när man zoomar eller när vyn följer uppspelningen, inte bara när de är nya. |
+| F-065 | Hög | Öppen, väntar på go-ahead | "Och göra så att de inte dyker upp igen i ev nya saker vi gör" (användaren 2026-12-28). Gör genomgången till ett fast test (tests/steady.py): varje kontroll används, och testet faller om något som redan syns tonas in igen, byggs om under pekaren eller flyttar sig oväntat. Plus en projektregel i AGENTS.md. |
 | F-062 | Medel | Agentens förslag | Edits ligger under hela To check-listan, så med 35 ställen (ep 6) måste man rulla långt för att se sina ändringar. Förslag: låt To check-listan rulla i en egen ruta med begränsad höjd, så att Edits alltid syns under den (2026-12-28). |
 | F-043 | Medel | Agentens förslag | Gör ljudkedjan mindre beroende av användarens egna avsnitt (fråga från användaren 2026-12-26). Fasta värden som är inställda på ep 1–2: tonkurvan per röst (EQ i mix.js) och mickarnas nivåskillnad (BIAS 1,5 dB). Gränserna för skydden i steg 2 är inställda på utdrag ur ep 1, 3, 5 och 6. Åtgärd: mät tonkurva och mickskillnad i varje inspelning, och prova hela kedjan på fritt licensierade inspelningar med andra röster, rum, mickar och antal personer. Ep 2 och 4 kan användas som kontroll, de har inte använts för inställningarna i steg 2. |
 | D-003 | Hög | Klar 2026-12-21 | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
