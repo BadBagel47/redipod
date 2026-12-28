@@ -5,24 +5,16 @@ Bakgrund och ljudkrav: [docs/plan.md](docs/plan.md)
 
 ## Proposed runs
 
-Prioriterat för: synliga fel först
+Inga grupper väntar.
 
-- **A** – standardmodell, medel nivå – Lugnt gränssnitt medan ljudet spelas
-  - B-060 – Inget i gränssnittet ska blinka när ett reglage dras, vare sig ljudet spelas eller inte
-
-- **B** – standardmodell, medel nivå – Alla ändringar samlade – bygger på A
-  - F-061 – Visa alla ändringar i Edits, även ljudjusteringarna, i egna grupper
-  - Fråga: Ska egna justeringar flyttas från To check till Edits? Rekommendation: ja, så att To check bara visar det som är kvar att kontrollera. Ställen från To check som justerats syns på båda ställena.
-
-Agentens förslag: F-043 (fungera bra för fler inspelningar)
+Agentens förslag: F-043 (fungera bra för fler inspelningar), F-062 (Edits syns utan att rulla förbi hela To check)
 
 ## Open
 
 | ID | Prioritet | Status | Beskrivning |
 |---|---|---|---|
 | B-044 | Medel | Öppen, väntar på test i Brave | Spardialogen kommer inte direkt när användaren trycker på Export (2026-12-26, F-041). Trolig orsak: webbläsaren saknar showSaveFilePicker (Brave har den avstängd som standard; Safari och Firefox saknar den). Ska testas med Brave (användaren 2026-12-27). Test: Export som vanligt, sedan igen med brave://flags/#file-system-access-api på Enabled och Brave omstartad. Kontrollera även att det inte är en gammal sparad version av sidan. |
-| B-060 | Hög | Pågår 2026-12-28, claude/exciting-faraday-mesv8n | "Om jag drar i original here medan den spelar så börjar delar av gränssnittet blinka" (användaren 2026-12-28, med bild). Återskapat i webbläsare. Orsaker: (1) `paintOverlay` bygger om alla rutor i ljudvågen vid varje bildruta, och rutornas intoning (`pop`, från osynlig) börjar då om; (2) varje steg på reglaget startar en ny `tick`-slinga utan att den gamla slutar (`resume`), cirka 10 gånger fler omritningar efter 1,5 s, och de fortsätter tills uppspelningen stannar. Åtgärd: bygg bara om rutor som ändrats, en enda slinga, och byt ljud högst några gånger per sekund medan reglaget dras. Lägg till ett test som räknar omritningar. Tillägg: "Även när jag drar i echo reduction så blinkar stora delar av gränssnittet" (användaren 2026-12-28). Också återskapat, även utan uppspelning: (3) `onEditsChanged` bygger om To check, Edits och panelen vid varje steg på de stora reglagen, och raderna tonas in på nytt (`rise`, `pop`); `app.sliding` skyddar bara reglagen i panelen, och Edits skyddas inte alls. Åtgärd: intoning bara för det som är nytt, och listorna byggs bara om när deras innehåll ändrats. |
-| F-061 | Hög | Pågår 2026-12-28, claude/exciting-faraday-mesv8n | "Just nu är det svårt att se de ändringar jag gjort. Kan de separeras eller läggas här? Hur är tanken med sektionen här?" (användaren 2026-12-28, med bild på Edits). Edits visar start, slut, klipp, inlagd tystnad, tystade partier och flyttar (`renderEditsList`), men inte ljudjusteringar (`adj` utan `mute`). De ligger bara i To check, bland alla utpekade ställen. Åtgärd: grupper i Edits (Start and end, Cuts and silence, Sound adjustments med antal), varje justering med tid, vad som ändrats, Remove och klick som öppnar den vid ljudvågen. |
+| F-062 | Medel | Agentens förslag | Edits ligger under hela To check-listan, så med 35 ställen (ep 6) måste man rulla långt för att se sina ändringar. Förslag: låt To check-listan rulla i en egen ruta med begränsad höjd, så att Edits alltid syns under den (2026-12-28). |
 | F-043 | Medel | Agentens förslag | Gör ljudkedjan mindre beroende av användarens egna avsnitt (fråga från användaren 2026-12-26). Fasta värden som är inställda på ep 1–2: tonkurvan per röst (EQ i mix.js) och mickarnas nivåskillnad (BIAS 1,5 dB). Gränserna för skydden i steg 2 är inställda på utdrag ur ep 1, 3, 5 och 6. Åtgärd: mät tonkurva och mickskillnad i varje inspelning, och prova hela kedjan på fritt licensierade inspelningar med andra röster, rum, mickar och antal personer. Ep 2 och 4 kan användas som kontroll, de har inte använts för inställningarna i steg 2. |
 | D-003 | Hög | Klar 2026-12-21 | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
 
@@ -37,6 +29,8 @@ Agentens förslag: F-043 (fungera bra för fler inspelningar)
 
 ## Done
 
+- 2026-12-28: B-060 klar. Inget tonas in på nytt när ett reglage dras: listor, panel och rutor i ljudvågen byggs bara om när deras innehåll ändrats (`js/keep.js`), och bara en omritningsslinga går åt gången. Ljudet byts högst fyra gånger per sekund medan man drar, med övertoning så att det gamla spelas tills det nya är klart (`resume`, `Player.play` med `swap`); inga tysta luckor uppmätta. tests/editing.py räknar intoningar och omritningar.
+- 2026-12-28: F-061 klar. "Just nu är det svårt att se de ändringar jag gjort. Kan de separeras eller läggas här?" (användaren). Edits har grupperna Start and end, Cuts and silence och Sound adjustments, med antal. Klick på en rad går dit, och öppnar justeringar och tystade partier under ljudvågen. Egna justeringar ligger inte längre i To check. Justeringar på ställen som bara More visar syns nu också när Fewer är valt; tidigare försvann de ur listan.
 - 2026-12-27: F-054 klar, inte provad av användaren. Ny sort i To check: Lost voice (`js/engine/lost.js`). Räknar per röst, efter fördröjningen mellan mickarna, hur mycket modellen tagit bort. Bara i inspelningar där båda mickarna hör båda rösterna och modellen används. I biten av ep 6 (12,5 min) ger Fewer 16 ställen, med alla fem som användaren hörde tydligt, och More 28, även 18:46. Fem av de 16 har användaren inte lyssnat på: 16:45, 17:15, 21:23, 22:11 och 24:31. Räknas ut i bakgrunden när studioljudet är klart och sparas med projektet. Tal som försvinner helt har också den här sorten. I hela ep 6 på användarens Mac: 35 punkter i Fewer och 86 i More (2026-12-28), nära beräkningen (cirka 40). Ep 1–5 (en mick per person) behöver ett annat mått.
 - 2026-12-27: F-055 klar. "Jag skulle vilja kunna redigera längden på inlagda adjustments" (användaren). Klick på en justering eller ett tystat parti i ljudvågen öppnar det, och kanterna går att dra. Ångra ändrar tillbaka utan att stänga.
 - 2026-12-27: F-056 klar. "Och välja att endast spela markerad adjustment" (användaren). Play this part (P) spelar bara den delen, en gång eller om och om igen med Repeat. Reglagen går att dra medan den spelas.

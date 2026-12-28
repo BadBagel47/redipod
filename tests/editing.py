@@ -152,7 +152,35 @@ def main():
         page.evaluate('document.activeElement.blur()'); page.keyboard.press(' '); assert not page.evaluate('redipod.player.playing')
         page.click('.adj-repeat'); page.click('.chip-adj .open:has-text("+3 dB")'); assert page.is_visible('#adjDock')
         page.keyboard.press('p'); page.wait_for_timeout(200); assert page.evaluate('redipod.player.playing') and page.inner_text('.adj-play') == 'Stop'; page.keyboard.press('p')
+        # F-061: it is under Sound adjustments in Edits, not among the places to check, and opens from there
+        assert page.locator('#checkList li').count() == 1 and page.locator('#checkList li:has-text("Your selection")').count() == 0
+        groups = [x.replace('\n', ' ') for x in page.locator('#editsList .group').all_inner_texts()]
+        assert groups == ['Start and end 2', 'Cuts and silence 2', 'Sound adjustments 1'], groups
+        assert '0:27 · +3 dB' in page.inner_text('#editsList').replace('\xa0', ' '), page.inner_text('#editsList')
+        page.click('#adjDock button:has-text("Done")'); page.click('#editsList .what:has-text("+3 dB")'); page.wait_for_timeout(300)
+        assert page.is_visible('#adjDock') and view()['sel'] == [27, 28.2] and page.locator('#editsList li.open').count() == 1
+        page.screenshot(path=os.path.join(tmp, 'edits.png'))
+        # B-060: nothing that is already on screen fades in again while a slider is dragged, and one drawing loop runs
+        page.evaluate('''() => { redipod.cands.push(...Array.from({ length: 8 }, (_, i) => ({ kind: 'lost', a: 9 + 3 * i, b: 9.4 + 3 * i, sev: 2 })));
+            window.intro = []; document.addEventListener('animationstart', (e) => intro.push(e.target.className || e.target.id), true);
+            const raf = window.requestAnimationFrame; window.frames_ = 0; window.requestAnimationFrame = (f) => { window.frames_++; return raf.call(window, f); }; }''')
+        page.click('#sensMore'); page.click('#sensFewer'); page.wait_for_timeout(600)
+        def drag(sel, steps=12):
+            page.evaluate('window.intro.length = 0; window.frames_ = 0; window.t0_ = performance.now()'); live = page.query_selector(sel); at = page.query_selector('#checkList li'); chip = page.query_selector('.chip-sel')
+            for i in range(steps):
+                page.evaluate('([s, i]) => { const r = document.querySelector(s); r.value = Number(r.min) + (r.max - r.min) * (0.3 + 0.05 * (i % 10)); r.dispatchEvent(new Event("input", { bubbles: true })); }', [sel, i]); page.wait_for_timeout(60)
+            assert page.evaluate('([a, b, c]) => a.isConnected && b.isConnected && c.isConnected', [live, at, chip]), sel
+            rate = page.evaluate('window.frames_ / (performance.now() - window.t0_) * 1000')
+            assert not page.evaluate('window.intro'), (sel, page.evaluate('window.intro')); assert rate < 140, (sel, rate)
+            page.evaluate('(s) => document.querySelector(s).dispatchEvent(new Event("change", { bubbles: true }))', sel); page.wait_for_timeout(300)
+            assert not page.evaluate('window.intro'), (sel, 'released', page.evaluate('window.intro'))
+        here = '#adjDock .slider:nth-child(3) input'
+        drag('#echoRange'); drag(here)
+        page.click('.adj-repeat'); page.click('.adj-play'); page.wait_for_timeout(300)
+        drag('#echoRange'); drag(here); assert page.evaluate('redipod.player.playing') and all(26.99 <= x <= 28.21 for x in heard(900))
+        page.click('.adj-play'); page.click('.adj-repeat')
         page.click('#adjDock button:has-text("Remove")'); assert not page.is_visible('#adjDock') and len(st()['adj']) == n
+        page.evaluate("document.querySelector('#resetSoundBtn').click()"); page.evaluate("redipod.cands = redipod.cands.filter((c) => c.kind !== 'lost')"); page.click('#sensMore'); page.click('#sensFewer')
         # F-058: a written time in the finished episode, here with the start moved
         page.click('#clockNow'); page.fill('#clockInput', '0:99'); page.keyboard.press('Enter')
         assert page.get_attribute('#clockInput', 'aria-invalid') == 'true'
@@ -223,9 +251,9 @@ def main():
         page.reload(); page.click('#projectList li .btn-small'); page.wait_for_selector('#editorView:not([hidden])', timeout=60000)
         assert abs(kept() - want) < 0.02 and len(st()['gaps']) == 1 and len(st()['moves']) == 1
         page.set_viewport_size({'width': 390, 'height': 844}); page.wait_for_timeout(500); page.screenshot(path=os.path.join(tmp, 'phone.png'), full_page=True)
-        page.mouse.move(*at(30)); page.mouse.down(); page.mouse.move(*at(36), steps=6); page.mouse.up(); page.click('#adjustSelBtn'); page.click('#checkList li.open button[aria-label^="Listen"]')
+        page.mouse.move(*at(30)); page.mouse.down(); page.mouse.move(*at(36), steps=6); page.mouse.up(); page.click('#adjustSelBtn'); page.click('#adjDock button:has-text("Done")'); page.click('#editsList li:has-text("Your selection") .what')
         page.wait_for_timeout(300); v = view(); x = page.evaluate('redipod.view.toAxis(redipod.playhead, redipod.playheadOff || 0)')
-        assert abs(v['span'] - 3 * (v['sel'][1] - v['sel'][0])) < 0.1 and x < v['mid'] and v['mid'] - x < v['span'] / 2, (v, x)   # heard from just before, also in a moved part
+        assert abs(v['span'] - 3 * (v['sel'][1] - v['sel'][0])) < 0.1 and x < v['mid'] and v['mid'] - x < v['span'] / 2, (v, x)   # opened from Edits, zoomed in on
         page.evaluate('redipod.player.stop(); window.scrollTo(0, 0)'); page.wait_for_timeout(200); page.screenshot(path=os.path.join(tmp, 'phone-place.png'))
         assert page.evaluate('document.documentElement.scrollWidth') <= 390
         b.close()

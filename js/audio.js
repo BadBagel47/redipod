@@ -153,7 +153,10 @@ export class Player {
   }
   get playing() { return this.token > 0 && this.active; }
   /** pieces as in Edits.timeline(), first = the one to begin with, at `from` (off = seconds into it when it is a silence); tail = { end, fade } for the fade-out. */
-  async play(from, pieces, onEnd, { first = 0, off = 0, tail = null } = {}) {
+  async play(from, pieces, onEnd, { first = 0, off = 0, tail = null, swap = 0 } = {}) {
+    // swap: what is heard now goes on for that many seconds, while the new sound is prepared
+    const old = swap && this.active ? this.items : null, at = old ? this.ctx.currentTime + swap : 0;
+    if (old) this.items = [];
     this.stop();
     this.ensure();
     if (this.ctx.state !== 'running') await this.ctx.resume();
@@ -174,7 +177,7 @@ export class Player {
     }
     if (this.plan.length) this.plan[0][2] = false;
     this.cursor = 0; this.pos = this.plan[0]?.[0];
-    this.when = this.ctx.currentTime + 0.06;
+    this.when = at || this.ctx.currentTime + 0.06;
     this.onEnd = onEnd;
     const fill = () => {
       if (token !== this.token) return;
@@ -185,9 +188,19 @@ export class Player {
       }
       this.timer = setTimeout(fill, 150);
     };
+    if (old) {
+      if (this.plan.length) this.schedule(true);
+      // A crossfade of 8 ms from the old sound to the new
+      const end = this.items[0]?.when ?? at;
+      for (const it of old) {
+        if (!it.src) continue;
+        it.vol.gain.setValueAtTime(1, end); it.vol.gain.linearRampToValueAtTime(0, end + 0.008);
+        try { it.src.stop(end + 0.01); } catch (e) { /* already stopped */ }
+      }
+    }
     fill();
   }
-  schedule() {
+  schedule(fadeUp = false) {
     const p = this.plan[this.cursor];
     if (p.gap != null) {
       this.items.push({ src: null, when: this.when, from: p.t, dur: p.gap, gap: p });
@@ -198,7 +211,8 @@ export class Player {
     }
     const [a, b, fadeIn, fadeOut] = p;
     const s = this.pos, e = Math.min(b, s + 1);
-    const r = this.render(Math.round(s * RATE), Math.round(e * RATE));
+    const t0 = performance.now(), r = this.render(Math.round(s * RATE), Math.round(e * RATE));
+    this.renderTime = (performance.now() - t0) / 1000;
     const chans = Array.isArray(r) ? r : [r], y = chans[0];
     const f = Math.round(0.006 * RATE);
     for (const c of chans) {
@@ -214,9 +228,12 @@ export class Player {
       chans.forEach((c, i) => buf.copyToChannel(c, i));
       const src = this.ctx.createBufferSource();
       src.buffer = buf;
-      src.connect(this.out);
+      const vol = this.ctx.createGain();
+      src.connect(vol); vol.connect(this.out);
+      if (this.when < this.ctx.currentTime) this.when = this.ctx.currentTime + 0.005;      // it took longer than expected
+      if (fadeUp) { vol.gain.setValueAtTime(0, this.when); vol.gain.linearRampToValueAtTime(1, this.when + 0.008); }
       src.start(this.when);
-      this.items.push({ src, when: this.when, from: s, dur: y.length / RATE });
+      this.items.push({ src, vol, when: this.when, from: s, dur: y.length / RATE });
       if (this.items.length > 8) this.items.shift();
       this.when += y.length / RATE;
     }
@@ -231,10 +248,12 @@ export class Player {
   }
   /** Current position in the recording (seconds), or null when not playing. */
   position() { return this.place()?.t ?? null; }
+  /** Seconds needed to prepare new sound before it can take over. */
+  get lead() { return Math.max(0.08, Math.min(0.5, 0.05 + 1.5 * (this.renderTime || 0.1))); }
   /** The same with how far into a silence: { t, off }. */
-  place() {
+  place(ahead = 0) {
     if (!this.active || !this.items.length) return null;
-    const now = this.ctx.currentTime;
+    const now = this.ctx.currentTime + ahead;
     const at = (it, s) => (it.gap ? { t: it.from, off: it.gap.off + s } : { t: it.from + s, off: 0 });
     for (const it of this.items) {
       if (now < it.when) return at(it, 0);

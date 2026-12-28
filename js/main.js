@@ -1,5 +1,6 @@
 import { RATE, decodeFile, analyse, loudness, peakDb, Player, renderTrack, finishTrack, limit, encodeWav, encodeMp3 } from './audio.js';
 import { Edits, fmtTime, parseTime } from './edits.js';
+import { keepRows } from './keep.js';
 import { WaveView } from './wave.js';
 import * as presets from './presets.js';
 import { renderRange, renderOriginalStereo, MODEL_INPUT } from './engine/mix.js';
@@ -349,7 +350,7 @@ function startEditor(file, snd, an, project) {
       onSelectionEdge: resizeAdj,
       onView: (all) => { $('zoomAll').disabled = all; placeDock(); },
       onFlag: (key) => { openCheck(key, true); },
-      onRemoveAdj: (id) => { const m = app.edits.state.adj.find((r) => r.id === id)?.mute; app.edits.removeAdj(id); toast(m ? 'Sound is back' : 'Adjustment removed', { label: 'Undo', run: undo }); },
+      onRemoveAdj: (id) => { const r = app.edits.state.adj.find((x) => x.id === id); if (r) removeAdjusted(r); },
       onMute: muteSelection,
       onRemoveGap: removeGap,
       onMove: startMove,
@@ -820,19 +821,20 @@ function adjLabel(r) {
   return parts.length ? parts.join(' · ') : 'No change';
 }
 
-/** Flags from the analysis plus the user's own adjusted selections, by time. */
+/** The places the app found, by time. */
 function checkItems() {
   const adj = app.edits.state.adj;
-  const items = app.flags.map((f) => ({ ...f, label: KIND_LABEL[f.kind], help: KIND_HELP[f.kind], adj: adj.find((r) => r.key === f.key) }));
-  for (const r of adj) if (!r.mute && (!r.key || r.key.startsWith('sel-'))) items.push({ kind: 'custom', key: r.key || r.id, a: r.a, b: r.b, label: 'Your selection', help: `${fmtTime(r.b - r.a, true)} long`, adj: r });
-  items.sort((p, q) => p.a - q.a);
-  return items;
+  return app.flags.map((f) => ({ ...f, label: KIND_LABEL[f.kind], help: KIND_HELP[f.kind], adj: adj.find((r) => r.key === f.key) })).sort((p, q) => p.a - q.a);
 }
-
-/** The same and the silenced parts, which are not in the list but can be opened on the waveform (F-055). */
-function places() {
-  return checkItems().concat(app.edits.state.adj.filter((r) => r.mute).map((r) => ({ kind: 'mute', key: r.id, a: r.a, b: r.b, label: 'Silenced part', adj: r })));
+/** The adjusted parts that are not in the To check list now: made by hand, silenced, or at a place only More lists. */
+function ownItems(found) {
+  return app.edits.state.adj.filter((r) => !found.some((x) => x.adj === r)).map((r) => {
+    const kind = r.mute ? 'mute' : r.key?.split('-')[0], known = KIND_LABEL[kind];
+    return { kind: r.mute || known ? kind : 'custom', key: r.key || r.id, a: r.a, b: r.b, label: r.mute ? 'Silenced part' : known || 'Your selection', adj: r };
+  });
 }
+/** Everything that can be opened under the waveform (F-055). */
+function places() { const found = checkItems(); return found.concat(ownItems(found)); }
 
 // F-025: how many places to list. Fewer lists only clear cases; More also the borderline ones.
 const SENS_KEY = 'redipod.checkSens.v1';
@@ -858,7 +860,7 @@ function flagViews() {
 
 function renderChecks() {
   const list = $('checkList');
-  if (!app.snd?.ready) { list.replaceChildren(); $('checkLeft').textContent = ''; renderDock(); return; }
+  if (!app.snd?.ready) { keepRows(list, []); $('checkLeft').textContent = ''; renderDock(); return; }
   const items = checkItems();
   const flagsLeft = app.flags.filter((f) => !app.checked.has(f.key)).length;
   $('checkLeft').textContent = app.flags.length ? nb(`${flagsLeft} of ${app.flags.length} left`) : '';
@@ -875,9 +877,13 @@ function renderChecks() {
   $('checkKinds').hidden = !kinds.length;
   syncSensButtons();
   const focused = document.activeElement?.dataset?.focusKey;
-  list.replaceChildren(...items.map((it) => checkRow(it)));
+  keepRows(list, items.map((it) => ({
+    key: it.key, make: () => checkRow(it),
+    sig: JSON.stringify([it.n, it.kind, it.a, it.b, app.openKey === it.key, app.checked.has(it.key), app.curCheck === it.key, it.adj && adjLabel(it.adj)]),
+  })));
   renderDock();
-  if (focused) document.querySelector(`[data-focus-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+  renderEditsList();
+  if (focused && document.activeElement?.dataset?.focusKey !== focused) document.querySelector(`[data-focus-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   if (app.view) { app.view.flags = flagViews(); app.view.draw(); }
 }
 
@@ -896,10 +902,10 @@ function checkRow(it) {
   li.dataset.key = it.key;
   const row = document.createElement('div');
   row.className = 'check-row';
-  const color = it.kind === 'custom' ? 'var(--adj)' : `var(--flag-${it.kind === 'bang' ? 'loud' : it.kind})`;
+  const color = `var(--flag-${it.kind === 'bang' ? 'loud' : it.kind})`;
   row.innerHTML = `<span class="n" style="background:${color}"></span><span class="t num"></span><span class="k"><span></span><small></small></span>`;
-  row.querySelector('.n').textContent = it.kind === 'custom' ? '✎' : it.n;
-  row.querySelector('.t').textContent = fmtTime(it.a + (it.kind === 'custom' ? 0 : 0.3));
+  row.querySelector('.n').textContent = it.n;
+  row.querySelector('.t').textContent = fmtTime(it.a + 0.3);
   row.querySelector('.k > span').textContent = it.label;
   row.querySelector('.k small').textContent = it.adj && adjLabel(it.adj) !== 'No change' ? adjLabel(it.adj) : it.help;
   const t = fmtTime(it.a);
@@ -909,16 +915,10 @@ function checkRow(it) {
   const play = iconBtn('', `Listen at ${t}`, '<path d="M7 5l12 7-12 7z" fill="currentColor" stroke="none"/>', it.key + ':play');
   play.onclick = () => listenAt(it);
   row.append(adjB, play);
-  if (it.kind !== 'custom') {
-    const ok = iconBtn('', `Mark ${t} as checked`, '<path d="M5 12l5 5 9-10"/>', it.key + ':ok');
-    ok.setAttribute('aria-pressed', String(done));
-    ok.onclick = () => { done ? app.checked.delete(it.key) : app.checked.add(it.key); renderChecks(); scheduleSave(); };
-    row.append(ok);
-  } else {
-    const del = iconBtn('', `Remove adjustment at ${t}`, '<path d="M6 6l12 12M18 6L6 18"/>', it.key + ':del');
-    del.onclick = () => { unmark(it); app.edits.removeAdj(it.adj.id); toast('Adjustment removed', { label: 'Undo', run: undo }); };
-    row.append(del);
-  }
+  const ok = iconBtn('', `Mark ${t} as checked`, '<path d="M5 12l5 5 9-10"/>', it.key + ':ok');
+  ok.setAttribute('aria-pressed', String(done));
+  ok.onclick = () => { done ? app.checked.delete(it.key) : app.checked.add(it.key); renderChecks(); scheduleSave(); };
+  row.append(ok);
   li.append(row);
   return li;
 }
@@ -926,9 +926,10 @@ function checkRow(it) {
 // F-057: the controls for the place that is open sit right under the waveform, level with its marking.
 function renderDock() {
   const dock = $('adjDock'), it = app.openKey && app.snd?.ready ? places().find((x) => x.key === app.openKey) : null;
-  if (!it) { app.openKey = null; dock.hidden = true; dock.replaceChildren(); return; }
-  dock.replaceChildren(adjPanel(it));
+  if (!it) { app.openKey = null; keepRows(dock, []); dock.hidden = true; return; }
   dock.hidden = false;
+  // Not made anew under the pointer while a slider is dragged
+  if (!app.sliding || !dock.firstElementChild) keepRows(dock, [{ key: it.key, sig: JSON.stringify([it.kind, it.label, it.exact, it.adj?.id, it.adj && adjLabel(it.adj)]), make: () => adjPanel(it) }]);
   placeDock();
   syncPlaying();
 }
@@ -950,12 +951,19 @@ function textBtn(text, onclick, cls = '') {
   return b;
 }
 
+/** Takes away an adjustment, or brings back the sound of a silenced part, from the waveform or from Edits. */
+function removeAdjusted(r) {
+  if (app.openKey && places().find((x) => x.key === app.openKey)?.adj?.id === r.id && !checkItems().some((x) => x.key === app.openKey)) closeDock();
+  app.edits.removeAdj(r.id);
+  toast(r.mute ? 'Sound is back' : 'Adjustment removed', { label: 'Undo', run: undo });
+}
+
 function closeDock() {
   const key = app.openKey;
   if (app.marked === key) app.view.setSelection(null);
   app.openKey = null; app.sliding = false;
   renderChecks();
-  if (key) $('checkList').querySelector(`[data-focus-key="${CSS.escape(key + ':adj')}"]`)?.focus({ preventScroll: true });
+  if (key) document.querySelector(`[data-focus-key="${CSS.escape(key + ':adj')}"], [data-focus-key="${CSS.escape(key + ':edit')}"]`)?.focus({ preventScroll: true });
 }
 
 function adjPanel(it) {
@@ -985,13 +993,14 @@ function adjPanel(it) {
     act.append(textBtn('Cut out', () => { app.edits.addCut(...(markOf(it) || it.exact)); finish(`${it.label} cut out`); }),
       textBtn('Make silent', () => { app.edits.addMute(...(markOf(it) || it.exact)); finish(`${it.label} made silent, same length`); }));
   }
-  if (it.kind === 'mute' || it.kind === 'custom') {
+  if (!it.n) {
     act.append(textBtn(it.kind === 'mute' ? 'Restore the sound' : 'Remove', () => {
       closeDock(); app.edits.removeAdj(it.adj.id);
+      $('undoBtn').focus({ preventScroll: true });
       toast(it.kind === 'mute' ? 'Sound is back' : 'Adjustment removed', { label: 'Undo', run: undo });
     }));
   } else act.append(textBtn('Reset', () => { if (it.adj) app.edits.removeAdj(it.adj.id); }));
-  act.append(textBtn('Done', () => { if (it.n) app.checked.add(it.key); closeDock(); scheduleSave(); }, 'btn-primary'));
+  act.append(textBtn('Done', () => { if (it.n || KIND_LABEL[it.kind]) app.checked.add(it.key); closeDock(); scheduleSave(); }, 'btn-primary'));
   const note = document.createElement('span');
   note.className = 'small muted';
   note.textContent = it.kind === 'lost' ? 'Try less echo reduction here, and compare with Original.' : ctrls.length ? 'Drag the edges of the marking to change the length. Only this part is affected.' : 'Drag the edges of the marking to change the length.';
@@ -1043,7 +1052,6 @@ function placeRange(it) { return it.adj ? [it.adj.a, it.adj.b] : it.exact ? [...
 /** The marking for this place, or null when there is none. */
 function markOf(it) { return app.marked === it.key ? app.view.selection : null; }
 function markedItem() { return app.marked ? places().find((x) => x.key === app.marked) : null; }
-function unmark(it) { if (markOf(it)) app.view.setSelection(null); }
 function focusPlace(it, zoom = true) {
   const [a, b] = markOf(it) || placeRange(it);
   if (zoom) app.view.centerOn((a + b) / 2, Math.max(6, 3 * (b - a)));
@@ -1077,7 +1085,7 @@ function openCheck(key, scroll = false, zoom = true) {
   $('adjDock').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   $('adjDock').querySelector('input, button')?.focus({ preventScroll: true });
   if (!app.player.playing) seek(app.view.selection[0]);
-  if (scroll) $('checkList').querySelector(`li[data-key="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  if (scroll) document.querySelector(`.editor-side li[data-key="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
 function listenAt(it) {
@@ -1141,62 +1149,83 @@ function onEditsChanged() {
   renderLevels(segs);
   renderShares();
   syncSound();
-  if (!e.liveBefore || !app.sliding) renderChecks();
+  renderChecks();
   if (app.view) app.view.draw();
   remeasure();
   scheduleSave();
-  if (app.player.playing) resume();
+  if (app.player.playing) (e.liveBefore ? resumeSoon : resume)();
   onMethod();
 }
 
+/** Everything that was changed, in groups (F-061). */
 function renderEditsList() {
-  const { start, end } = app.edits.state, d = app.duration;
-  const list = $('editsList');
-  list.replaceChildren();
-  const row = (color, title, sub, label, aria, fn, jump) => {
-    const li = document.createElement('li');
-    li.innerHTML = `<span class="kind" style="background:${color}"></span><span class="what"><span></span><small class="num"></small></span>`;
-    li.querySelector('.what > span').textContent = title;
-    li.querySelector('small').textContent = sub;
-    const j = document.createElement('button');
-    j.type = 'button'; j.className = 'btn btn-icon btn-quiet'; j.setAttribute('aria-label', `Go to ${title.toLowerCase()}`);
-    j.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
-    j.onclick = () => { app.view.centerOn(jump); seek(jump); };
-    const b = document.createElement('button');
-    b.type = 'button'; b.className = 'btn btn-small'; b.textContent = label; b.setAttribute('aria-label', aria);
-    b.onclick = fn;
-    li.querySelector('.what').after(b, j);
-    list.append(li);
-  };
+  const { start, end, adj } = app.edits.state, d = app.duration, rows = [];
   const secs = (s) => nb(s < 60 ? `${s.toFixed(1)} s` : fmtTime(s));
-  if (start > 0.001) row('var(--accent)', `Start ${fmtTime(start, true)}`, nb(`First ${secs(start)} removed`), 'Reset', 'Reset the start', () => app.edits.setStart(0), start);
-  const cuts = app.edits.activeCuts(), short = cuts.filter((c) => c.pause);
+  let group = null;
+  const head = (title) => { group = { key: `group:${title}`, title, n: 0, make: () => {
+    const li = document.createElement('li'), n = document.createElement('span'), { title: t, n: count } = rows.find((x) => x.key === `group:${title}`);
+    li.className = 'group'; n.className = 'num'; n.textContent = count; li.append(t, n);
+    return li;
+  } }; };
+  /** go = recording time to jump to, or the key of the place to open under the waveform. */
+  const row = (key, color, title, sub, label, aria, fn, go, dep = '') => {
+    if (!group.n++) rows.push(group);
+    const open = typeof go === 'string' && app.openKey === go;
+    rows.push({ key, sig: JSON.stringify([title, sub, label, go, open, dep]), make: () => {
+      const li = document.createElement('li'), jump = () => { if (typeof go === 'string') { app.openKey === go ? closeDock() : openCheck(go); } else { app.view.centerOn(go); seek(go); } };
+      if (open) li.className = 'open';
+      if (typeof go === 'string') li.dataset.key = go;
+      li.innerHTML = `<span class="kind" style="background:${color}"></span><button type="button" class="what"><span></span><small class="num"></small></button>`;
+      const what = li.querySelector('.what');
+      what.firstChild.textContent = title; what.lastChild.textContent = sub;
+      what.onclick = jump;
+      if (typeof go === 'string') { what.dataset.focusKey = `${go}:edit`; what.setAttribute('aria-expanded', String(open)); }
+      const b = textBtn(label, fn);
+      b.setAttribute('aria-label', aria);
+      const j = iconBtn('btn-quiet', `Go to ${title.toLowerCase()}`, '<path d="M9 6l6 6-6 6"/>');
+      j.onclick = jump;
+      li.append(b, j);
+      return li;
+    } });
+  };
+  head('Start and end');
+  if (start > 0.001) row('start', 'var(--accent)', `Start ${fmtTime(start, true)}`, nb(`First ${secs(start)} removed`), 'Reset', 'Reset the start', () => app.edits.setStart(0), start);
+  if (end < d - 0.001) row('end', 'var(--accent)', `End ${fmtTime(end, true)}`, nb(`Last ${secs(d - end)} removed`), 'Reset', 'Reset the end', () => app.edits.setEnd(d), end);
+  head('Cuts and silence');
+  const cuts = app.edits.activeCuts(), short = cuts.filter((c) => c.pause), timed = [];
+  for (const c of cuts) if (!c.pause) timed.push([c.a, () => row(`cut:${c.a}`, 'var(--cut)', `Cut ${fmtTime(c.a, true)}`, nb(`${secs(c.b - c.a)} removed`), 'Restore', `Restore cut at ${fmtTime(c.a)}`, () => restoreCut(c.i), c.a, c.i)]);
+  for (const g of app.edits.activeGaps()) timed.push([g.t, () => row(`gap:${g.id}`, 'var(--gap)', `Silence ${fmtTime(g.t, true)}`, nb(`${secs(g.len)} added`), 'Remove', `Remove the silence at ${fmtTime(g.t)}`, () => removeGap(g.id), g.t)]);
+  for (const r of adj) if (r.mute) timed.push([r.a, () => row(`mute:${r.id}`, 'var(--gap)', `Silenced ${fmtTime(r.a, true)}`, nb(`${secs(r.b - r.a)}, same length`), 'Restore', `Restore the sound at ${fmtTime(r.a)}`, () => removeAdjusted(r), r.key || r.id)]);
+  for (const m of app.edits.state.moves) timed.push([m.a, () => row(`move:${m.id}`, 'var(--move)', `Moved ${fmtTime(m.a, true)}`, nb(`${secs(m.b - m.a)}, to before ${fmtTime(m.to, true)}`), 'Put back', `Put back the part from ${fmtTime(m.a)}`, () => putBack(m.id), m.a)]);
+  for (const [, add] of timed.sort((p, q) => p[0] - q[0])) add();
   if (short.length) {
-    row('var(--cut)', nb(`${short.length} ${short.length === 1 ? 'pause' : 'pauses'} shortened`), nb(`${secs(short.reduce((s, c) => s + c.b - c.a, 0))} removed`), 'Restore', 'Restore all shortened pauses',
+    row('pauses', 'var(--cut)', nb(`${short.length} ${short.length === 1 ? 'pause' : 'pauses'} shortened`), nb(`${secs(short.reduce((s, c) => s + c.b - c.a, 0))} removed`), 'Restore', 'Restore all shortened pauses',
       () => { app.edits.setPauseCuts([]); toast('Pauses restored', { label: 'Undo', run: undo }); }, short[0].a);
     if (short.length > 1) {
-      const li = document.createElement('li'), b = document.createElement('button');
-      li.className = 'more';
-      b.type = 'button'; b.className = 'link-btn'; b.textContent = app.showPauses ? 'Hide each pause' : 'Show each pause';
-      b.setAttribute('aria-expanded', String(!!app.showPauses));
-      b.onclick = () => { app.showPauses = !app.showPauses; renderEditsList(); };
-      li.append(b); list.append(li);
+      rows.push({ key: 'more', sig: String(!!app.showPauses), make: () => {
+        const li = document.createElement('li'), b = document.createElement('button');
+        li.className = 'more';
+        b.type = 'button'; b.className = 'link-btn'; b.textContent = app.showPauses ? 'Hide each pause' : 'Show each pause';
+        b.setAttribute('aria-expanded', String(!!app.showPauses));
+        b.onclick = () => { app.showPauses = !app.showPauses; renderEditsList(); };
+        li.append(b);
+        return li;
+      } });
+      const n = group.n;
+      if (app.showPauses) for (const c of short) row(`cut:${c.a}`, 'var(--cut)', `Pause ${fmtTime(c.a, true)}`, nb(`${secs(c.b - c.a)} removed`), 'Restore', `Restore the pause at ${fmtTime(c.a)}`, () => restoreCut(c.i, 'Pause restored'), c.a, c.i);
+      group.n = n;      // the pauses are counted as one change
     }
   }
-  for (const c of cuts) {
-    if (c.pause) { if (app.showPauses && short.length > 1) row('var(--cut)', `Pause ${fmtTime(c.a, true)}`, nb(`${secs(c.b - c.a)} removed`), 'Restore', `Restore the pause at ${fmtTime(c.a)}`, () => restoreCut(c.i, 'Pause restored'), c.a); continue; }
-    row('var(--cut)', `Cut ${fmtTime(c.a, true)}`, nb(`${secs(c.b - c.a)} removed`), 'Restore', `Restore cut at ${fmtTime(c.a)}`, () => restoreCut(c.i), c.a);
+  head('Sound adjustments');
+  const all = places();
+  for (const r of adj) {
+    if (r.mute) continue;
+    const it = all.find((x) => x.adj === r), what = adjLabel(r);
+    row(`adj:${r.id}`, 'var(--adj)', nb(`${fmtTime(r.a)} · `) + what, `${it.label} · ${secs(r.b - r.a)}`, 'Remove', `Remove the adjustment at ${fmtTime(r.a)}`, () => removeAdjusted(r), it.key);
   }
-  for (const g of app.edits.activeGaps()) row('var(--gap)', `Silence ${fmtTime(g.t, true)}`, nb(`${secs(g.len)} added`), 'Remove', `Remove the silence at ${fmtTime(g.t)}`, () => removeGap(g.id), g.t);
-  for (const m of app.edits.state.moves) row('var(--move)', `Moved ${fmtTime(m.a, true)}`, nb(`${secs(m.b - m.a)}, to before ${fmtTime(m.to, true)}`), 'Put back', `Put back the part from ${fmtTime(m.a)}`, () => putBack(m.id), m.a);
-  for (const r of app.edits.state.adj) if (r.mute) row('var(--gap)', `Silenced ${fmtTime(r.a, true)}`, nb(`${secs(r.b - r.a)}, same length`), 'Restore', `Restore the sound at ${fmtTime(r.a)}`, () => { app.edits.removeAdj(r.id); toast('Sound is back', { label: 'Undo', run: undo }); }, r.a);
-  if (end < d - 0.001) row('var(--accent)', `End ${fmtTime(end, true)}`, nb(`Last ${secs(d - end)} removed`), 'Reset', 'Reset the end', () => app.edits.setEnd(d), end);
-  if (!list.children.length) {
-    const li = document.createElement('li');
-    li.className = 'empty';
-    li.textContent = 'No edits yet';
-    list.append(li);
-  }
+  for (const x of rows) if (x.title) x.sig = String(x.n);
+  if (!rows.length) rows.push({ key: 'empty', sig: '', make: () => Object.assign(document.createElement('li'), { className: 'empty', textContent: 'No edits yet' }) });
+  keepRows($('editsList'), rows);
   const tail = app.edits.tailInfo(), total = app.edits.keptDuration();
   $('editsSummary').textContent = nb(`${fmtTime(total)} in total`) + (tail.total > 0 ? nb(`, ending with ${tail.total.toFixed(1)} s of silence`) : '');
 }
@@ -1268,7 +1297,7 @@ function setPlayhead(t, off = 0) {
   app.view.playhead = t; app.view.playheadOff = off;
   $('clockNow').textContent = fmtTime(keptPosition(t, off));
 }
-function playFrom(t, off = 0) {
+function playFrom(t, off = 0, swap = 0) {
   const tail = app.edits.tailInfo(), total = app.edits.keptDuration();
   let at = app.edits.locate(t, off);
   if (!at.line.length) return;
@@ -1279,12 +1308,12 @@ function playFrom(t, off = 0) {
     syncPlaying();
     setPlayhead(tail.at, tail.add);
     app.view.draw();
-  }, { first: at.i, off: at.line[at.i].gap != null ? off : 0, tail });
+  }, { first: at.i, off: at.line[at.i].gap != null ? off : 0, tail, swap });
   syncPlaying();
   tick();
 }
 /** F-056: plays only this part of the recording, as it is heard in the episode, from `from` in it. Repeat starts it over. */
-function playRange(range, from = null) {
+function playRange(range, from = null, swap = 0) {
   if (!range) return;
   const [a, b] = range, line = [];
   for (const x of app.edits.timeline()) {
@@ -1292,7 +1321,10 @@ function playRange(range, from = null) {
   }
   if (!line.some((x) => x.gap == null)) { toast('This part is cut out, so there is nothing to play'); return; }
   let first = from == null ? 0 : line.findIndex((x) => x.gap == null && from >= x.a && from < x.b - 0.02);
-  if (first < 0) { first = 0; from = null; }
+  if (first < 0) {
+    if (swap) return;      // too close to the end for a change: what is heard plays out
+    first = 0; from = null;
+  }
   app.range = range;
   app.player.play(from ?? line[first].a ?? line[first].t, line, () => {
     if (app.repeat && app.range) { playRange(app.range); return; }
@@ -1301,14 +1333,23 @@ function playRange(range, from = null) {
     syncPlaying();
     setPlayhead(back);
     app.view.draw();
-  }, { first, tail: app.edits.tailInfo() });
+  }, { first, tail: app.edits.tailInfo(), swap });
   syncPlaying();
   tick();
 }
-/** Goes on playing from the same place after the sound or the edits changed. */
+/** Goes on playing from the same place after the sound or the edits changed. What is heard goes on until the new sound is ready. */
+let resumedAt = 0, resumeTimer = 0;
 function resume() {
-  const p = app.player.place(), t = p?.t ?? app.playhead;
-  if (app.range) playRange(app.range, t); else playFrom(t, p?.off ?? 0);
+  clearTimeout(resumeTimer);
+  resumedAt = performance.now();
+  const lead = app.player.lead, p = app.player.place(lead), t = p?.t ?? app.playhead;
+  if (app.range) playRange(app.range, t, lead); else playFrom(t, p?.off ?? 0, lead);
+}
+/** While a slider is dragged: a few times a second is enough. */
+function resumeSoon() {
+  clearTimeout(resumeTimer);
+  const wait = 250 - (performance.now() - resumedAt);
+  if (wait <= 0) resume(); else resumeTimer = setTimeout(() => { if (app.player.playing) resume(); }, wait);
 }
 function syncPlaying() {
   const on = !!app.player?.playing, part = on && !!app.range, b = $('adjDock').querySelector('.adj-play');
@@ -1329,13 +1370,15 @@ function togglePlay() {
   if (app.player.playing) stopPlayback();
   else playFrom(app.playhead, app.playheadOff);
 }
+let ticking = 0;
 function tick() {
+  cancelAnimationFrame(ticking);      // one loop, however many times playing starts over
   const p = app.player.place();
   if (!p) { app.view.draw(); return; }
   setPlayhead(p.t, p.off);
   app.view.follow(p.t, p.off);
   app.view.draw();
-  requestAnimationFrame(tick);
+  ticking = requestAnimationFrame(tick);
 }
 
 // F-058: click the clock and write a time to go there. It is the time in the finished episode, like the clock itself.
@@ -1627,7 +1670,7 @@ function stepCheck(dir) {
 function tickCheck() {
   if (!app.snd.ready) return;
   const { cur } = currentCheck();
-  if (!cur || cur.kind === 'custom') { toast('Go to a place in the list first'); return; }
+  if (!cur) { toast('Go to a place in the list first'); return; }
   const was = app.checked.has(cur.key);
   was ? app.checked.delete(cur.key) : app.checked.add(cur.key);
   app.curCheck = cur.key;

@@ -1,6 +1,7 @@
 // Waveform with zoom, trimming, selection and cuts, plus the whole-episode overview strip.
 import { RATE, BIN } from './audio.js';
 import { fmtTime } from './edits.js';
+import { keepRows } from './keep.js';
 
 const HANDLE_HIT = 12, TOUCH_HIT = 22;
 const MIN_SPAN = 2;
@@ -325,99 +326,91 @@ export class WaveView {
   }
 
   paintOverlay(w) {
-    const o = this.overlay;
-    o.replaceChildren();
-    const place = (el, x, minRight = 120) => { el.style.left = Math.max(4, Math.min(w - minRight, x + 6)) + 'px'; o.append(el); };
+    const rows = [], left = (el, x) => { const v = x + 'px'; if (el.style.left !== v) el.style.left = v; };
+    const button = (cls, label, onclick) => { const b = Object.assign(document.createElement('button'), { type: 'button', className: cls, onclick }); b.setAttribute('aria-label', label); return b; };
+    const chip = (key, cls, sig, x, minRight, fill) => rows.push({
+      key, sig: `${cls}|${sig}`,
+      make: () => { const el = document.createElement('div'); el.className = `chip ${cls}`; fill(el); return el; },
+      set: (el) => left(el, Math.max(4, Math.min(w - minRight, x + 6))),
+    });
     if (!this.fold) {
       for (const c of this.edits.activeCuts()) {
         const [a, b] = this.rangesX(c.a, c.b)[0] || [];
         if (a == null || (c.pause && b - a < 60)) continue;
-        const chip = document.createElement('div');
-        chip.className = 'chip chip-cut';
-        chip.innerHTML = `<span>Cut <span class="num">${fmtTime(c.b - c.a)}</span></span><button type="button">Restore</button>`;
-        chip.querySelector('button').onclick = () => this.hooks.onRestoreCut(c.i);
-        chip.querySelector('button').setAttribute('aria-label', `Restore cut at ${fmtTime(c.a)}`);
-        place(chip, a, 150);
+        const len = fmtTime(c.b - c.a);
+        chip(`cut:${c.a}`, 'chip-cut', `${c.i}|${len}`, a, 150, (el) => {
+          el.innerHTML = `<span>Cut <span class="num">${len}</span></span><button type="button">Restore</button>`;
+          const btn = el.querySelector('button');
+          btn.onclick = () => this.hooks.onRestoreCut(c.i);
+          btn.setAttribute('aria-label', `Restore cut at ${fmtTime(c.a)}`);
+        });
       }
     } else {
       for (const c of this.edits.activeCuts()) {
         const x = this.timeToX(c.a);
         if (x < -20 || x > w + 20) continue;
-        const b = document.createElement('button');
-        b.type = 'button'; b.className = 'fold-mark';
-        b.setAttribute('aria-label', `Folded cut at ${fmtTime(c.a)}, ${fmtTime(c.b - c.a)} long. Show cuts`);
-        b.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1L20 20M8.1 15.9L20 4"/></svg>' + `<span class="num">${fmtTime(c.b - c.a)}</span>`;
-        b.style.left = x + 'px';
-        b.onclick = () => this.hooks.onUnfold(c.a);
-        o.append(b);
+        const len = fmtTime(c.b - c.a);
+        rows.push({ key: `fold:${c.a}`, sig: len, set: (el) => left(el, x), make: () => {
+          const b = button('fold-mark', `Folded cut at ${fmtTime(c.a)}, ${len} long. Show cuts`, () => this.hooks.onUnfold(c.a));
+          b.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1L20 20M8.1 15.9L20 4"/></svg>' + `<span class="num">${len}</span>`;
+          return b;
+        } });
       }
     }
     for (const b of this.blocks()) {
-      const [a, e] = this.blockX(b);
+      const [a, e] = this.blockX(b), tail = b.id === 'tail';
       if (e < 0 || a > w || e - a < 24) continue;
-      const chip = document.createElement('div'), tail = b.id === 'tail';
-      chip.className = 'chip chip-gap';
-      chip.innerHTML = '<span class="num"></span>' + (tail ? '' : '<button type="button" class="x">×</button>');
-      chip.children[0].textContent = `Silence ${(tail ? this.edits.tailInfo().total : b.len).toFixed(1)}\u00a0s`;
-      if (!tail) { chip.querySelector('button').onclick = () => this.hooks.onRemoveGap(b.id); chip.querySelector('button').setAttribute('aria-label', `Remove silence at ${fmtTime(b.t)}`); }
-      place(chip, a, 130);
-      chip.style.top = '44px';
+      const text = `Silence ${(tail ? this.edits.tailInfo().total : b.len).toFixed(1)}\u00a0s`;
+      chip(`gap:${b.id}`, 'chip-gap', `${text}|${b.t}`, a, 130, (el) => {
+        el.innerHTML = '<span class="num"></span>';
+        el.firstChild.textContent = text;
+        if (!tail) { const x = button('x', `Remove silence at ${fmtTime(b.t)}`, () => this.hooks.onRemoveGap(b.id)); x.textContent = '×'; el.append(x); }
+      });
     }
     for (const m of this.edits.state.moves) {
       const [a, b] = this.rangesX(m.a, m.b)[0] || [];
       if (a == null || b - a < 40) continue;
-      const chip = document.createElement('div');
-      chip.className = 'chip chip-move';
-      chip.innerHTML = `<span>Moved <span class="num">${fmtTime(m.b - m.a)}</span></span><button type="button">Put back</button>`;
-      chip.querySelector('button').onclick = () => this.hooks.onPutBack(m.id);
-      chip.querySelector('button').setAttribute('aria-label', `Put back the part from ${fmtTime(m.a)}`);
-      place(chip, a, 180);
-      chip.style.top = '80px';
+      chip(`move:${m.id}`, 'chip-move', `${m.a}|${m.b}`, a, 180, (el) => {
+        el.innerHTML = `<span>Moved <span class="num">${fmtTime(m.b - m.a)}</span></span>`;
+        const x = button('', `Put back the part from ${fmtTime(m.a)}`, () => this.hooks.onPutBack(m.id));
+        x.textContent = 'Put back'; el.append(x);
+      });
     }
     for (const r of this.edits.state.adj) {
       const [a, b] = this.rangesX(r.a, r.b)[0] || [];
       if (a == null || (r.mute && b - a < 30)) continue;
-      const chip = document.createElement('div');
-      chip.className = 'chip chip-adj';
-      chip.innerHTML = '<button type="button" class="open num"></button><button type="button" class="x">×</button>';
-      const [open, x] = chip.children;
-      open.textContent = this.hooks.adjLabel(r);
-      open.setAttribute('aria-label', `${r.mute ? 'Silenced part' : 'Adjustment'} at ${fmtTime(r.a)}: ${this.hooks.adjLabel(r)}. Change it`);
-      open.onclick = () => this.hooks.onOpenAdj(r.id);
-      x.onclick = () => this.hooks.onRemoveAdj(r.id);
-      x.setAttribute('aria-label', `Remove ${r.mute ? 'silenced part' : 'adjustment'} at ${fmtTime(r.a)}`);
-      place(chip, a, 160);
-      chip.style.top = 'auto'; chip.style.bottom = '50px';
+      const label = this.hooks.adjLabel(r), what = r.mute ? 'Silenced part' : 'Adjustment';
+      chip(`adj:${r.id}`, 'chip-adj', `${label}|${r.a}`, a, 160, (el) => {
+        const open = button('open num', `${what} at ${fmtTime(r.a)}: ${label}. Change it`, () => this.hooks.onOpenAdj(r.id));
+        const x = button('x', `Remove ${r.mute ? 'silenced part' : 'adjustment'} at ${fmtTime(r.a)}`, () => this.hooks.onRemoveAdj(r.id));
+        open.textContent = label; x.textContent = '×';
+        el.append(open, x);
+      });
     }
     for (const f of this.flags) {
       const x = this.timeToX(f.a + 0.3);
       if (x < -12 || x > w + 12) continue;
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'pin' + (f.done ? ' done' : '');
-      b.style.left = x + 'px';
-      b.style.background = this.col[f.kind];
-      b.textContent = f.n;
-      b.setAttribute('aria-label', `${f.label} at ${fmtTime(f.a)}, open in the list`);
-      b.onclick = () => this.hooks.onFlag(f.key);
-      o.append(b);
+      rows.push({ key: `flag:${f.key}`, sig: `${f.n}|${f.kind}|${f.label}|${!!f.done}|${this.col[f.kind]}`, set: (el) => left(el, x), make: () => {
+        const b = button('pin' + (f.done ? ' done' : ''), `${f.label} at ${fmtTime(f.a)}, open in the list`, () => this.hooks.onFlag(f.key));
+        b.style.background = this.col[f.kind];
+        b.textContent = f.n;
+        return b;
+      } });
     }
     if (this.selection && !this.drag) {
-      const chip = document.createElement('div');
-      chip.className = 'chip chip-sel';
-      const len = this.selection[1] - this.selection[0];
-      chip.innerHTML = `<span class="num">${fmtTime(len, len < 60)}</span><button type="button" class="alt">Adjust</button><button type="button" class="alt">Silence</button><button type="button" class="alt">Move</button><button type="button">Cut</button>`;
-      const [adj, mute, move, cut] = chip.querySelectorAll('button');
-      mute.onclick = () => this.hooks.onMute();
-      move.onclick = () => this.hooks.onMove();
-      move.setAttribute('aria-label', 'Move the selected part');
-      mute.setAttribute('aria-label', 'Make the selected part silent, same length');
-      adj.onclick = () => this.hooks.onAdjustSelection();
-      adj.setAttribute('aria-label', 'Adjust the sound of the selected part');
-      cut.onclick = () => this.hooks.onCut();
-      cut.setAttribute('aria-label', 'Cut the selected part');
-      place(chip, this.timeToX(this.selection[0]), 340);
-      chip.style.top = 'auto'; chip.style.bottom = '8px';
+      chip('sel', 'chip-sel', '', this.timeToX(this.selection[0]), 340, (el) => {
+        el.innerHTML = '<span class="num"></span><button type="button" class="alt">Adjust</button><button type="button" class="alt">Silence</button><button type="button" class="alt">Move</button><button type="button">Cut</button>';
+        const [adj, mute, move, cut] = el.querySelectorAll('button');
+        const set = (b, label, fn) => { b.setAttribute('aria-label', label); b.onclick = fn; };
+        set(adj, 'Adjust the sound of the selected part', () => this.hooks.onAdjustSelection());
+        set(mute, 'Make the selected part silent, same length', () => this.hooks.onMute());
+        set(move, 'Move the selected part', () => this.hooks.onMove());
+        set(cut, 'Cut the selected part', () => this.hooks.onCut());
+      });
+      const row = rows[rows.length - 1], len = this.selection[1] - this.selection[0], text = fmtTime(len, len < 60), place = row.set;
+      row.set = (el) => { place(el); if (el.firstChild.textContent !== text) el.firstChild.textContent = text; };
     }
+    keepRows(this.overlay, rows);
   }
 
   paintRuler(w) {
@@ -431,7 +424,8 @@ export class WaveView {
       if (x < 16 || x > w - 16 || this.at(a).block) continue;
       frag.push(`<span style="left:${x}px">${fmtTime(this.toSource(a))}</span>`);
     }
-    this.ruler.innerHTML = frag.join('');
+    const html = frag.join('');
+    if (html !== this._ruler) { this._ruler = html; this.ruler.innerHTML = html; }
   }
 
   paintOverview() {
