@@ -268,7 +268,7 @@ export class Player {
  * Renders the kept parts and the silences between them into one mono track with `render(a, b)` (sample indices), with short
  * fades at the joins. No level change yet.
  */
-export async function renderTrack(render, pieces, onProgress) {
+export async function renderTrack(render, pieces, onProgress, signal) {
   // The silence at the end is written by the encoder, after the fade-out
   const parts = pieces.filter((x) => x.id !== 'tail').map((x) => (x.gap != null ? [0, Math.round(x.gap * RATE), true] : [Math.round(x.a * RATE), Math.round(x.b * RATE)])).filter(([a, b]) => b > a);
   const total = parts.reduce((s, [a, b]) => s + b - a, 0);
@@ -283,6 +283,7 @@ export async function renderTrack(render, pieces, onProgress) {
       done += e - s;
       onProgress?.(done / total);
       await yieldToUI();
+      signal?.throwIfAborted();
     }
     const len = b - a;
     if (o > 0) for (let i = 0; i < Math.min(fade, len); i++) out[o + i] *= i / fade;
@@ -360,8 +361,9 @@ export function encodeWav(mono, channels, silenceSec) {
 }
 
 /** MP3 through a worker running LAME (lamejs). */
-export function encodeMp3(mono, channels, kbps, silenceSec, onProgress) {
+export function encodeMp3(mono, channels, kbps, silenceSec, onProgress, signal) {
   return new Promise((resolve, reject) => {
+    signal?.throwIfAborted();
     const worker = new Worker(new URL('./mp3-worker.js', import.meta.url));
     worker.onmessage = ({ data }) => {
       if (data.type === 'progress') onProgress?.(data.done);
@@ -369,6 +371,7 @@ export function encodeMp3(mono, channels, kbps, silenceSec, onProgress) {
       else if (data.type === 'error') { worker.terminate(); reject(new Error(data.message)); }
     };
     worker.onerror = (e) => { worker.terminate(); reject(new Error(e.message || 'Encoder failed')); };
+    signal?.addEventListener('abort', () => { worker.terminate(); reject(signal.reason); }, { once: true });
     worker.postMessage({ type: 'start', channels, kbps, rate: RATE, silence: Math.round(silenceSec * RATE), total: mono.length });
     const CH = 1152 * 400;
     for (let s = 0; s < mono.length; s += CH) {

@@ -99,14 +99,21 @@ async function openProject(p) {
   await load(new File([file], p.fileName, { type: p.fileType || file.type }), p);
 }
 
+/** F-066: opening a file can be stopped. Every load has its own number; an older one that is still working gives up. */
+let loadRun = 0;
+function cancelLoad() { loadRun++; showStart(); }
+
 async function load(file, project) {
+  const run = ++loadRun, off = () => run !== loadRun;
   await leaveEditor();
+  if (off()) return;
   showStart();
   $('dropZone').hidden = true;
   $('projectsBox').hidden = true;
   $('loadingCard').hidden = false;
   $('loadingError').hidden = true;
-  $('loadingBack').hidden = true;
+  $('loadingBack').textContent = 'Cancel';
+  $('loadingFill').style.width = '0';
   $('loadingFile').textContent = project ? project.name : file.name;
   for (const s of ['read', 'draw', 'measure']) stepState(s, '');
   const bar = $('loadingBar'), fill = $('loadingFill');
@@ -114,10 +121,12 @@ async function load(file, project) {
     stepState('read', 'active');
     bar.classList.add('indeterminate');
     const buffer = await decodeFile(file);
+    if (off()) return;
     bar.classList.remove('indeterminate');
     stepState('read', 'done');
     stepState('draw', 'active');
     const an = await analyse(buffer, (p) => {
+      if (off()) throw new DOMException('Stopped', 'AbortError');
       fill.style.width = Math.round(p * 100) + '%';
       bar.setAttribute('aria-valuenow', Math.round(p * 100));
       if (p > 0.5) { stepState('draw', 'done'); stepState('measure', 'active'); }
@@ -125,13 +134,16 @@ async function load(file, project) {
     stepState('measure', 'done');
     if (!project) {
       try { project = await store.createProject(file, { duration: buffer.duration }); } catch (e) { console.warn('Not saved', e); }
+      if (off()) { if (project) { await store.deleteProject(project.id); renderProjects(); } return; }
     }
+    if (off()) return;
     startEditor(file, toSound(buffer), an, project);
   } catch (err) {
+    if (off()) return;
     bar.classList.remove('indeterminate');
     $('loadingError').textContent = 'This file could not be read. Try an M4A, WAV or MP3 file.';
     $('loadingError').hidden = false;
-    $('loadingBack').hidden = false;
+    $('loadingBack').textContent = 'Choose another file';
     console.error(err);
   }
 }
@@ -279,6 +291,7 @@ function toSound(buffer) {
 }
 
 function showStart() {
+  $('fileInput').value = '';      // the same file can be chosen again
   $('editorView').hidden = true;
   $('startView').hidden = false;
   $('loadingCard').hidden = true;
@@ -441,11 +454,13 @@ async function startProcessing() {
       app.proc = { state: 'running', frac, left, loading, steps, step };
       renderProc();
     };
-    if (!snd.grids) {
-      const cache = await procCache(app.project, snd);
-      if (gone()) return;
-      await processAll(snd, app.an.d, report(1), ctl.signal, cache);
-      if (gone()) return;
+    if (!snd.voicesKnown) {
+      if (!snd.grids) {
+        const cache = await procCache(app.project, snd);
+        if (gone()) return;
+        await processAll(snd, app.an.d, report(1), ctl.signal, cache);
+        if (gone()) return;
+      }
       if (sharedShare(snd.grids.diff, snd.grids.vadIn) > SHARED_LINE && !(await useShared(snd, gone))) return;
       snd.voicesKnown = true;
       renderShares();
@@ -481,6 +496,14 @@ async function startProcessing() {
     app.proc = { state: 'error', message: String(err.message || err) };
     renderProc();
   }
+}
+
+/** F-066: stops preparing the studio sound. The parts that are done are kept, and startProcessing() goes on from there. */
+function stopProcessing() {
+  if (app.proc.state !== 'running') return;
+  app.abort?.abort();
+  app.proc = { ...app.proc, state: 'stopped' };
+  renderProc();
 }
 
 /** F-040: runs on its own afterwards, so nothing waits for it. What it found is saved with the project. */
@@ -547,7 +570,7 @@ function renderProc() {
   const p = app.proc, box = $('procBox');
   box.hidden = p.state === 'done';
   $('checkBody').hidden = p.state !== 'done';
-  $('procRetry').hidden = p.state !== 'error';
+  $('procBtn').textContent = p.state === 'running' ? 'Stop' : p.state === 'stopped' ? 'Continue' : 'Try again';
   $('procBar').hidden = $('procLine').hidden = p.state === 'error';
   if (p.state === 'running') {
     const pc = Math.round(p.frac * 100);
@@ -557,6 +580,12 @@ function renderProc() {
     $('procBar').setAttribute('aria-valuenow', pc);
     $('procLeft').textContent = p.left == null ? nb(`${pc} %`) : nb(`${pc} % · ${timeLeft(p.left)}`);
     $('procNote').textContent = 'Runs on this computer. You can listen and cut in the meantime.';
+    $('modeProcessedText').textContent = nb(`Processed ${pc} %`);
+  } else if (p.state === 'stopped') {
+    const pc = Math.round(p.frac * 100);
+    $('procTitle').textContent = 'Studio sound paused';
+    $('procLeft').textContent = nb(`${pc} %`);
+    $('procNote').textContent = app.project ? 'The finished parts are saved. You can go on editing.' : 'You can go on editing.';
     $('modeProcessedText').textContent = nb(`Processed ${pc} %`);
   } else if (p.state === 'error') {
     $('procTitle').textContent = 'Studio sound stopped';
@@ -794,7 +823,7 @@ function bindSliders() {
   });
   $('modeOriginal').addEventListener('click', () => setMode('original'));
   $('modeProcessed').addEventListener('click', () => setMode('processed'));
-  $('procRetry').addEventListener('click', startProcessing);
+  $('procBtn').addEventListener('click', () => (app.proc.state === 'running' ? stopProcessing() : startProcessing()));
   $('adjustSelBtn').addEventListener('click', adjustSelection);
   $('clockNow').addEventListener('click', editClock);
   $('clockInput').addEventListener('keydown', onClockKey);
@@ -907,7 +936,8 @@ function checkRow(it) {
   row.querySelector('.n').textContent = it.n;
   row.querySelector('.t').textContent = fmtTime(it.a + 0.3);
   row.querySelector('.k > span').textContent = it.label;
-  row.querySelector('.k small').textContent = it.adj && adjLabel(it.adj) !== 'No change' ? adjLabel(it.adj) : it.help;
+  const sub = row.querySelector('.k small');
+  sub.textContent = sub.title = it.adj && adjLabel(it.adj) !== 'No change' ? adjLabel(it.adj) : it.help;
   const t = fmtTime(it.a);
   const adjB = iconBtn('', `Adjust ${it.label.toLowerCase()} at ${t}`, '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>', it.key + ':adj');
   adjB.setAttribute('aria-expanded', String(open));
@@ -1385,11 +1415,11 @@ function tick() {
 function editClock() {
   const f = $('clockInput');
   f.value = $('clockNow').textContent;
-  $('clockNow').hidden = true; f.hidden = false; f.removeAttribute('aria-invalid');
+  $('clockNow').style.visibility = 'hidden'; f.hidden = false; f.removeAttribute('aria-invalid');
   f.focus(); f.select();
 }
 function leaveClock(focus) {
-  $('clockInput').hidden = true; $('clockNow').hidden = false;
+  $('clockInput').hidden = true; $('clockNow').style.visibility = '';
   if (focus) $('clockNow').focus({ preventScroll: true });
 }
 function onClockKey(e) {
@@ -1418,17 +1448,20 @@ function openExport() {
   draft = { ...presets.findPreset(app.presetId), silence: app.edits.tailInfo().total };
   const base = app.file.name.replace(/\.[^.]+$/, '').replace(/[-_ ]*raw$/i, '').trim() || 'episode';
   $('fileNameInput').value = base;
-  $('exportProgress').hidden = true;
-  setExportBusy(false);
+  $('exportEnd').classList.remove('busy');
   renderExport();
+  setExportBusy(false);
   $('exportDialog').showModal();
 }
 
 function renderExport() {
-  const list = $('builtinPresets');
-  list.replaceChildren(...presets.BUILTIN.map((p) => presetButton(p, false)));
-  const mine = presets.myPresets();
-  $('myPresets').replaceChildren(...mine.map((p) => presetButton(p, true)));
+  // B-063: the buttons stay the same ones, so the pointer and the focus stay on the one that was pressed
+  const mine = presets.myPresets(), row = (own) => (p) => ({
+    key: p.id, sig: `${p.name}|${presets.describe(p)}`, make: () => presetButton(p, own),
+    set: (el) => (own ? el.firstChild : el).setAttribute('aria-pressed', String(p.id === app.presetId)),
+  });
+  keepRows($('builtinPresets'), presets.BUILTIN.map(row(false)));
+  keepRows($('myPresets'), mine.map(row(true)));
   $('myPresetsTitle').hidden = !mine.length && $('presetUndo').hidden;
   const base = presets.findPreset(app.presetId);
   $('presetName').textContent = base.name;
@@ -1441,10 +1474,9 @@ function renderExport() {
       b.setAttribute('aria-pressed', String(b.dataset.val === val));
     }
   }
-  $('rowRate').hidden = draft.format !== 'mp3';
+  syncRate();
   $('helpFmt').textContent = draft.format === 'mp3' ? 'Small, works everywhere.' : 'Uncompressed, for further editing.';
   $('helpCh').textContent = draft.channels === 1 ? 'Voices in the middle.' : 'Same sound in both channels.';
-  $('helpRate').textContent = 'Apple recommends 96–128 for mono.';
   $('silValue').textContent = nb(`${draft.silence} s`);
   renderExportNote();
   const total = app.edits.keptDuration();
@@ -1454,18 +1486,26 @@ function renderExport() {
   $('exportSummary').innerHTML = `<span>Length <b>${fmtTime(total)}</b></span><span>About <b>${nb(Math.max(1, Math.round(mb)) + ' MB')}</b></span><span>${cuts} ${cuts === 1 ? 'cut' : 'cuts'}</span><span>.${ext}</span>`;
 }
 
+/** Quality is for MP3 only. The row stays, so nothing moves when the format changes (B-063). */
+function syncRate() {
+  const mp3 = draft.format === 'mp3';
+  $('rowRate').classList.toggle('off', !mp3);
+  for (const b of $('rowRate').querySelectorAll('button')) b.disabled = !mp3 || app.exporting;
+  $('helpRate').textContent = mp3 ? 'Apple recommends 96–128 for mono.' : 'Only for MP3.';
+}
+
 function renderExportNote() {
   const note = $('exportNote');
   note.hidden = !!app.snd.ready || !!exportWait;
   note.textContent = app.proc.state === 'error'
     ? 'The studio sound stopped before it was ready. Export prepares the rest first.'
+    : app.proc.state === 'stopped' ? 'The studio sound is paused. Export prepares the rest first.'
     : 'The studio sound is not ready yet. The export waits for it.';
 }
 
 function presetButton(p, own) {
   const b = document.createElement('button');
   b.type = 'button'; b.className = 'preset';
-  b.setAttribute('aria-pressed', String(p.id === app.presetId));
   b.innerHTML = '<span></span><small></small>';
   b.children[0].textContent = p.name;
   // Break between the values, never inside one (B-019)
@@ -1501,10 +1541,12 @@ function syncPresetLabel() {
   if (app.snd) { renderLevels(app.edits.segments()); remeasure(); }
 }
 
-/** While waiting for the studio sound, Cancel and Close still work. */
-function setExportBusy(busy, waiting = false) {
+/** Cancel and Close work all the time (F-067). */
+function setExportBusy(busy) {
   app.exporting = busy;
-  for (const b of $('exportForm').querySelectorAll('button, input')) b.disabled = busy && !(waiting && b.value === 'cancel');
+  $('exportEnd').classList.toggle('busy', busy);
+  for (const b of $('exportForm').querySelectorAll('button, input')) b.disabled = busy && b.value !== 'cancel';
+  syncRate();
 }
 
 // B-027: only the studio sound is exported, so an early export waits until it is ready
@@ -1512,7 +1554,7 @@ let exportWait = null;
 
 /** Resolves with 'ready', 'error' or 'cancelled' (the dialog was closed). */
 function waitForStudioSound() {
-  if (app.proc.state === 'error') startProcessing();
+  if (app.proc.state === 'error' || app.proc.state === 'stopped') startProcessing();
   return new Promise((resolve) => { exportWait = resolve; syncExportWait(); });
 }
 
@@ -1552,10 +1594,12 @@ async function pickFile(name, format) {
     return null;
   }
 }
-/** Choosing a new file creates it empty; take it away again when nothing was exported. A file with content is left alone. */
+/** The browser creates the chosen file empty, and empties one that is replaced, as soon as it is chosen. Take it away again when nothing was exported. */
 async function dropEmpty(handle) {
   try { if (handle && (await handle.getFile()).size === 0) await handle.remove?.(); } catch (e) { /* leave it */ }
 }
+
+let exportStop = null;     // stops the export that is running (F-067)
 
 async function doExport() {
   if (app.exporting) return;
@@ -1564,31 +1608,36 @@ async function doExport() {
   const fill = $('exportFill'), status = $('exportStatus');
   const handle = await pickFile(name, p.format);
   if (handle === false || app.exporting || !$('exportDialog').open) return;
-  $('exportProgress').hidden = false;
   if (!app.snd.ready) {
-    setExportBusy(true, true);
+    const paused = app.proc.state === 'stopped';
+    setExportBusy(true);
     const result = await waitForStudioSound();
     setExportBusy(false);
+    if (result === 'cancelled' && paused) stopProcessing();
     if (result !== 'ready') dropEmpty(handle);
     if (result === 'cancelled') return;
     renderExport();
-    if (result === 'error') { status.textContent = 'The studio sound could not be prepared, so nothing was exported.'; return; }
+    if (result === 'error') { exportFailed('The studio sound could not be prepared, so nothing was exported.'); return; }
   }
   const segs = app.edits.segments(), tail = app.edits.tailInfo();
   stopPlayback();
   setExportBusy(true);
-  const progress = (f, text) => { fill.style.width = Math.round(f * 100) + '%'; status.textContent = text; };
+  const ctl = exportStop = new AbortController(), { signal } = ctl;
+  const pause = async () => { await new Promise((r) => setTimeout(r, 0)); signal.throwIfAborted(); };
+  const progress = (f, text) => { if (signal.aborted) return; fill.style.width = Math.round(f * 100) + '%'; status.textContent = text; };
+  let failed = '';
   try {
     const st = app.edits.state;
     progress(0, 'Making the studio sound');
     const sound = { ...st.sound, music: st.sound.music || !!p.music };
     const mono = await renderTrack((a, b) => renderRange(app.snd, a, b, sound, st.adj), app.edits.timeline(),
-      (f) => progress(f * 0.45, 'Making the studio sound'));
+      (f) => progress(f * 0.45, 'Making the studio sound'), signal);
     const measured = lufsOf(kBlocks(mono));
     // Target loudness, or the recording's own loudness when the preset keeps the level
     const target = p.lufs != null ? p.lufs - (p.channels === 2 ? 3.01 : 0) : loudness(app.an.blocks, segs);
     const gainDb = measured != null && target != null ? target - measured : 0;
     progress(0.5, 'Setting the level');
+    await pause();
     // B-048: MP3 encoding raises the peaks by up to about 0.8 dB, so leave room to end below -1 dB
     const ceiling = p.format === 'mp3' ? -2 : -1;
     finishTrack(mono, gainDb, tail.fade, ceiling);
@@ -1598,7 +1647,7 @@ async function doExport() {
         const after = lufsOf(kBlocks(mono));
         if (after == null || aim - after < 0.1) break;
         finishTrack(mono, aim - after + 0.05, 0, ceiling);
-        await new Promise((r) => setTimeout(r, 0));
+        await pause();
       }
     };
     await topUp(target);
@@ -1606,17 +1655,30 @@ async function doExport() {
     if (p.format === 'mp3' && target != null) {
       progress(0.5, 'Checking the MP3 level');
       const loss = await mp3Loss(mono, p.channels, p.kbps);
+      signal.throwIfAborted();
       if (loss > 0.05) await topUp(target + Math.min(loss, 2));
     }
     let blob;
     if (p.format === 'mp3') {
-      blob = await encodeMp3(mono, p.channels, p.kbps, tail.add, (f) => progress(0.5 + f * 0.5, 'Making the MP3 file'));
+      const encode = (text, from) => encodeMp3(mono, p.channels, p.kbps, tail.add, (f) => progress(from + f * (0.95 - from), text), signal);
+      blob = await encode('Making the MP3 file', 0.5);
+      // An abrupt sound, such as a hard cut, can come out louder than it went in: turn those moments down and make it again
+      for (let i = 0; i < 3; i++) {
+        progress(0.95, 'Checking the MP3 peaks');
+        const loud = await mp3Overs(blob, p.kbps, -1, signal);
+        if (!loud.length) break;
+        for (const x of loud) dip(mono, x.at, -1 - x.db - 0.3);
+        blob = await encode('Making the MP3 file again', 0.6);
+      }
     } else {
       progress(0.7, 'Making the WAV file');
+      await pause();
       blob = encodeWav(mono, p.channels, tail.add);
     }
+    await pause();
     progress(1, 'Done');
     let saved = false;
+    exportStop = null;      // from here on the file is being saved
     if (handle) {
       try { const w = await handle.createWritable(); await w.write(blob); await w.close(); saved = true; } catch (err) { console.warn('Could not write to the chosen place', err); }
     }
@@ -1625,12 +1687,21 @@ async function doExport() {
     $('exportDialog').close();
     toast(handle && !saved ? `Could not save there, so ${name}.${p.format} was downloaded instead` : `Saved ${saved ? handle.name : `${name}.${p.format}`}`);
   } catch (err) {
-    console.error(err);
     dropEmpty(handle);
-    status.textContent = 'Export failed. Try again, or pick WAV.';
+    if (signal.aborted) { toast('Export cancelled, nothing was saved'); return; }
+    console.error(err);
+    failed = 'Export failed. Try again, or pick WAV.';
   } finally {
-    setExportBusy(false);
+    if (exportStop === ctl) exportStop = null;
+    if (!signal.aborted || !$('exportDialog').open) setExportBusy(false);
+    if (failed) exportFailed(failed);
   }
+}
+function exportFailed(text) {
+  setExportBusy(false);
+  $('exportFill').style.width = '0';
+  $('exportStatus').textContent = text;
+  $('exportEnd').classList.add('busy');
 }
 
 // ------------------------------------------------------------------ keyboard shortcuts (F-018)
@@ -1887,6 +1958,41 @@ function bindKeys() {
 }
 
 /** How much quieter (dB) a 60 s sample from the middle gets as MP3 with these settings. 0 if it cannot be measured. */
+/**
+ * Where an MP3 made here is louder than `line` dB: [{ at: sample, db }], one per moment. It is decoded a minute at a
+ * time; at 48 kHz every frame has the same size.
+ */
+async function mp3Overs(blob, kbps, line, signal) {
+  const frame = 3 * kbps, step = 2500 * frame, lead = 12 * frame, limit = Math.pow(10, line / 20), out = [];
+  try {
+    for (let a = 0; a < blob.size; a += step) {
+      const from = Math.max(0, a - lead), data = await blob.slice(from, Math.min(blob.size, a + step)).arrayBuffer();
+      signal?.throwIfAborted();
+      const y = (await new OfflineAudioContext(1, 1, RATE).decodeAudioData(data)).getChannelData(0), t0 = from / frame * 1152;
+      // The first frames of a piece lean on the ones before it, so they are only heard, not measured
+      for (let i = from ? 6 * 1152 : 0; i < y.length; i++) {
+        const v = y[i] < 0 ? -y[i] : y[i];
+        if (v <= limit) continue;
+        const at = t0 + i - 1105, db = 20 * Math.log10(v), l = out[out.length - 1];      // 1105: the delay of encoder and decoder
+        if (l && at - l.at < 480) { if (db > l.db) Object.assign(l, { at, db }); } else out.push({ at, db });
+      }
+    }
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    console.warn('MP3 peak check skipped', err);
+    return [];
+  }
+  return out;
+}
+/** Turns the sound down by `db` (negative) around a sample: 30 ms, with 20 ms in and out. */
+function dip(y, at, db) {
+  const g = Math.pow(10, db / 20) - 1, flat = 0.015 * RATE, edge = 0.02 * RATE;
+  for (let i = Math.max(0, Math.round(at - flat - edge)); i < Math.min(y.length, at + flat + edge); i++) {
+    const d = Math.abs(i - at) - flat;
+    y[i] *= 1 + g * (d <= 0 ? 1 : 0.5 + 0.5 * Math.cos(Math.PI * Math.min(1, d / edge)));
+  }
+}
+
 async function mp3Loss(mono, channels, kbps) {
   try {
     const len = Math.min(mono.length, 60 * RATE), s0 = Math.floor((mono.length - len) / 2);
@@ -1905,7 +2011,7 @@ async function mp3Loss(mono, channels, kbps) {
 // ------------------------------------------------------------------ wiring
 function bind() {
   $('fileInput').addEventListener('change', (e) => openFile(e.target.files[0]));
-  $('loadingBack').addEventListener('click', () => { $('loadingCard').hidden = true; $('dropZone').hidden = false; });
+  $('loadingBack').addEventListener('click', cancelLoad);
   $('newFileBtn').addEventListener('click', goHome);
   $('brandLink').addEventListener('click', (e) => { e.preventDefault(); goHome(); });
   const dz = $('dropZone');
@@ -1936,7 +2042,7 @@ function bind() {
   $('presetBtn').addEventListener('click', openExport);
   $('doExportBtn').addEventListener('click', doExport);
   $('exportDialog').addEventListener('cancel', (e) => { if (app.exporting && !exportWait) e.preventDefault(); });
-  $('exportDialog').addEventListener('close', () => { $('presetUndo').hidden = true; endExportWait('cancelled'); });
+  $('exportDialog').addEventListener('close', () => { $('presetUndo').hidden = true; exportStop?.abort(new DOMException('Cancelled', 'AbortError')); endExportWait('cancelled'); });
   for (const group of document.querySelectorAll('#exportDialog .segmented[data-key]')) {
     group.addEventListener('click', (e) => {
       const b = e.target.closest('button');

@@ -56,7 +56,7 @@
       <li data-step="measure">Measuring loudness</li>
     </ol>
     <p class="error" id="loadingError" hidden></p>
-    <button class="btn" id="loadingBack" type="button" hidden>Choose another file</button>
+    <button class="btn" id="loadingBack" type="button">Cancel</button>
   </section>
 </main>
 
@@ -162,7 +162,7 @@
         <div class="bar" role="progressbar" aria-label="Studio sound progress" aria-valuemin="0" aria-valuemax="100" id="procBar"><div class="bar-fill" id="procFill"></div></div>
         <div class="proc-line small muted num" id="procLine"><span id="procStep"></span><span id="procLeft"></span></div>
         <p class="small muted" id="procNote">Runs on this computer. You can listen and cut in the meantime.</p>
-        <button class="btn btn-small" id="procRetry" type="button" hidden>Try again</button>
+        <button class="btn btn-small" id="procBtn" type="button">Stop</button>
       </div>
       <div id="checkBody" hidden>
         <p class="small muted" id="checkIntro">Places the app was unsure about. Listen, adjust if needed, and tick them off.</p>
@@ -242,10 +242,12 @@
           <input class="field" id="fileNameInput" type="text" autocomplete="off" spellcheck="false" enterkeyhint="done"></label>
         <p class="export-note" id="exportNote" hidden></p>
         <div class="export-summary num" id="exportSummary"></div>
-        <p class="small muted">One file works for every podcast app: your podcast host sends the same file to Apple Podcasts, Spotify and the rest.</p>
-        <div class="export-progress" id="exportProgress" hidden>
-          <div class="bar"><div class="bar-fill" id="exportFill"></div></div>
-          <span class="small muted" id="exportStatus"></span>
+        <div class="export-end" id="exportEnd">
+          <p class="small muted">One file works for every podcast app: your podcast host sends the same file to Apple Podcasts, Spotify and the rest.</p>
+          <div class="export-progress">
+            <div class="bar"><div class="bar-fill" id="exportFill"></div></div>
+            <span class="small muted" id="exportStatus" role="status"></span>
+          </div>
         </div>
       </div>
     </div>

@@ -5,18 +5,7 @@ Bakgrund och ljudkrav: [docs/plan.md](docs/plan.md)
 
 ## Proposed runs
 
-Prioriterat för: synliga fel först
-
-- **A** – standardmodell, medel nivå – Inget hoppar eller fladdrar
-  - B-063 – Exportrutan ska ligga still när ett förval eller format väljs
-  - B-064 – Ljudvågen ska behålla sin bredd när Fewer eller More väljs, och övriga små hopp
-  - F-065 – Ett test som går igenom alla knappar och reglage och stoppar nya fladder, och en projektregel
-  - Fråga (F-065): Får regeln läggas in i projektets AGENTS.md? Förslag: "Nothing that is already on screen may fade in again, blink or jump when something else changes. Lists are drawn with keepRows, and new controls are added to tests/steady.py." Rekommendation: ja.
-
-- **B** – standardmodell, medel nivå – Avbryta analys och export
-  - F-066 – Stoppa analysen och fortsätta senare
-  - F-067 – Avbryta en export som är igång
-  - Fråga (F-066): Vad ska hända med det som är klart när analysen stoppas? Rekommendation: det sparas, och en Continue-knapp fortsätter där den slutade.
+Inga grupper väntar.
 
 Agentens förslag: F-043 (fungera bra för fler inspelningar), F-062 (Edits syns utan att rulla förbi hela To check)
 
@@ -25,11 +14,6 @@ Agentens förslag: F-043 (fungera bra för fler inspelningar), F-062 (Edits syns
 | ID | Prioritet | Status | Beskrivning |
 |---|---|---|---|
 | B-044 | Medel | Öppen, väntar på test i Brave | Spardialogen kommer inte direkt när användaren trycker på Export (2026-12-26, F-041). Trolig orsak: webbläsaren saknar showSaveFilePicker (Brave har den avstängd som standard; Safari och Firefox saknar den). Ska testas med Brave (användaren 2026-12-27). Test: Export som vanligt, sedan igen med brave://flags/#file-system-access-api på Enabled och Brave omstartad. Kontrollera även att det inte är en gammal sparad version av sidan. |
-| B-063 | Hög | Pågår 2026-12-28, claude/exciting-faraday-mesv8n | "När jag trycker på en preset så fladdrar det också" (användaren 2026-12-28, med bild). Största delen var B-060 (listorna bakom rutan tonades in på nytt) och är borta. Kvar: rutan är centrerad och blir 60 px lägre för WAV, när raden Bit rate göms, så allt hoppar 30 px. Förvalsknapparna byggs om vid varje val och tappar hovring och fokus. |
-| B-064 | Medel | Pågår 2026-12-28, claude/exciting-faraday-mesv8n | Hittat i genomgången av alla kontroller 2026-12-28 ("Kan du kolla om det finns fler liknande problem?", användaren): (1) Fewer/More ändrar högerspaltens bredd efter textlängden, så att ljudvågen blir 52 px smalare eller bredare; (2) kortet med reglagen växer 4 px när Voice balance dras; (3) markörer och rutor i ljudvågen tonas in när man zoomar eller när vyn följer uppspelningen, inte bara när de är nya. |
-| F-065 | Hög | Pågår 2026-12-28, claude/exciting-faraday-mesv8n | "Och göra så att de inte dyker upp igen i ev nya saker vi gör" (användaren 2026-12-28). Gör genomgången till ett fast test (tests/steady.py): varje kontroll används, och testet faller om något som redan syns tonas in igen, byggs om under pekaren eller flyttar sig oväntat. Plus en projektregel i AGENTS.md. |
-| F-066 | Medel | Pågår 2026-12-28, claude/exciting-faraday-mesv8n | "Jag skulle vilja kunna avbryta analyser och export" (användaren 2026-12-28). Gäller öppnandet av en fil (Reading/Drawing/Measuring, ingen knapp i dag) och Preparing studio sound, steg 1 och 2, i To check. Stödet finns redan inuti (`AbortController` i `startProcessing`, delar sparas per del), men bara andra händelser använder det. Åtgärd: Stop i förloppsrutan, sedan Continue; sökningen efter hostningar och försvunna röster stoppas samtidigt. |
-| F-067 | Medel | Pågår 2026-12-28, claude/exciting-faraday-mesv8n | Samma önskemål. I dag går exporten bara att avbryta medan den väntar på studioljudet (B-027), inte när filen skapas: `setExportBusy` låser alla knappar. Åtgärd: Cancel hela vägen (rendering, nivåer, MP3-kodning), inget sparas och en tom fil på den valda platsen tas bort (`dropEmpty`). En befintlig fil lämnas orörd. |
 | F-062 | Medel | Agentens förslag | Edits ligger under hela To check-listan, så med 35 ställen (ep 6) måste man rulla långt för att se sina ändringar. Förslag: låt To check-listan rulla i en egen ruta med begränsad höjd, så att Edits alltid syns under den (2026-12-28). |
 | F-043 | Medel | Agentens förslag | Gör ljudkedjan mindre beroende av användarens egna avsnitt (fråga från användaren 2026-12-26). Fasta värden som är inställda på ep 1–2: tonkurvan per röst (EQ i mix.js) och mickarnas nivåskillnad (BIAS 1,5 dB). Gränserna för skydden i steg 2 är inställda på utdrag ur ep 1, 3, 5 och 6. Åtgärd: mät tonkurva och mickskillnad i varje inspelning, och prova hela kedjan på fritt licensierade inspelningar med andra röster, rum, mickar och antal personer. Ep 2 och 4 kan användas som kontroll, de har inte använts för inställningarna i steg 2. |
 | D-003 | Hög | Klar 2026-12-21 | Plattform: webbapp eller Mac-app. Rekommendation: webbapp, om D-002 visar att lättare metoder räcker. Utseende beslutat: eget, med standardfixarna från WEB.md. |
@@ -45,6 +29,12 @@ Agentens förslag: F-043 (fungera bra för fler inspelningar), F-062 (Edits syns
 
 ## Done
 
+- 2026-12-28: B-063 klar. Exportrutan ligger still: raden Quality finns kvar för WAV men är avstängd ("Only for MP3."), förloppet visas på samma plats som texten längst ner, och förvalsknapparna byggs inte om. Sidhuvudets förvalsknapp har fast bredd.
+- 2026-12-28: B-064 klar. Högerspalten har fast bredd, Fewer och More byter inte plats, och rutor och markörer i ljudvågen tonas bara in när de är nya. Testet hittade också att tidkodsfältet knuffade knapparna bredvid klockan; rättat. Hjälptexterna i To check är kortare så att de får plats på en rad.
+- 2026-12-28: F-065 klar. tests/steady.py använder alla knappar och fält och faller om något tonas in igen, flyttar sig oväntat, byggs om under pekaren eller ritas för ofta, även i mobilbredd för exportrutan. Det faller också om en ny kontroll saknas i testet. Projektregel i AGENTS.md.
+- 2026-12-28: B-048 kompletterad. Ett tak på −2 dB räckte inte vid en skarp klippkant: kodningen höjde toppen med 1,1 dB (tests/smoke.py, när ett klipp hamnade 2,8 ms annorlunda). Exporten letar nu upp toppar över −1 dB i den färdiga mp3-filen (`mp3Overs`, samma värden som ffmpeg), dämpar de ögonblicken i cirka 30 ms (`dip`) och gör om filen, högst tre gånger. Ett lägre tak hjälpte inte, eftersom ljudet före kodningen redan låg under det.
+- 2026-12-28: F-066 klar. "Jag skulle vilja kunna avbryta analyser och export" (användaren). Cancel medan en fil öppnas; Stop och Continue medan studioljudet förbereds, och färdiga delar sparas. Ett pausat projekt fortsätter av sig självt när det öppnas igen. Samma fil kan nu väljas igen efter ett avbrott. Test: tests/stop.py.
+- 2026-12-28: F-067 klar. Cancel, krysset och Esc avbryter exporten i alla steg och inget sparas. Väljs en befintlig fil i spardialogen tömmer webbläsaren den direkt (Chromium och specifikationen), så den går inte att rädda; den tomma filen tas bort.
 - 2026-12-28: B-060 klar. Inget tonas in på nytt när ett reglage dras: listor, panel och rutor i ljudvågen byggs bara om när deras innehåll ändrats (`js/keep.js`), och bara en omritningsslinga går åt gången. Ljudet byts högst fyra gånger per sekund medan man drar, med övertoning så att det gamla spelas tills det nya är klart (`resume`, `Player.play` med `swap`); inga tysta luckor uppmätta. tests/editing.py räknar intoningar och omritningar.
 - 2026-12-28: F-061 klar. "Just nu är det svårt att se de ändringar jag gjort. Kan de separeras eller läggas här?" (användaren). Edits har grupperna Start and end, Cuts and silence och Sound adjustments, med antal. Klick på en rad går dit, och öppnar justeringar och tystade partier under ljudvågen. Egna justeringar ligger inte längre i To check. Justeringar på ställen som bara More visar syns nu också när Fewer är valt; tidigare försvann de ur listan.
 - 2026-12-27: F-054 klar, inte provad av användaren. Ny sort i To check: Lost voice (`js/engine/lost.js`). Räknar per röst, efter fördröjningen mellan mickarna, hur mycket modellen tagit bort. Bara i inspelningar där båda mickarna hör båda rösterna och modellen används. I biten av ep 6 (12,5 min) ger Fewer 16 ställen, med alla fem som användaren hörde tydligt, och More 28, även 18:46. Fem av de 16 har användaren inte lyssnat på: 16:45, 17:15, 21:23, 22:11 och 24:31. Räknas ut i bakgrunden när studioljudet är klart och sparas med projektet. Tal som försvinner helt har också den här sorten. I hela ep 6 på användarens Mac: 35 punkter i Fewer och 86 i More (2026-12-28), nära beräkningen (cirka 40). Ep 1–5 (en mick per person) behöver ett annat mått.

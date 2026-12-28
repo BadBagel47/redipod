@@ -410,6 +410,11 @@ export class WaveView {
       const row = rows[rows.length - 1], len = this.selection[1] - this.selection[0], text = fmtTime(len, len < 60), place = row.set;
       row.set = (el) => { place(el); if (el.firstChild.textContent !== text) el.firstChild.textContent = text; };
     }
+    // Only what is new fades in, not what comes into view when zooming or playing (B-064)
+    const { state } = this.edits, all = new Set([...state.cuts.flatMap(([t]) => [`cut:${t}`, `fold:${t}`]), ...this.blocks().map((b) => `gap:${b.id}`),
+      ...state.moves.map((m) => `move:${m.id}`), ...state.adj.map((r) => `adj:${r.id}`), ...this.flags.map((f) => `flag:${f.key}`), ...(this.selection ? ['sel'] : [])]);
+    for (const r of rows) r.still = !!this.known?.has(r.key);
+    this.known = all;
     keepRows(this.overlay, rows);
   }
 

@@ -11,6 +11,7 @@ En lättanvänd app som gör inspelat poddljud redo att publicera: mindre rumsek
 
 ## Nuläge
 
+- 2026-12-28: Stop och Continue för studioljudet, Cancel när en fil öppnas och genom hela exporten (F-066, F-067). Tester: tests/edits.mjs, editing.py, smoke.py, steady.py (inget får blinka eller hoppa) och stop.py; kan köras samtidigt.
 - 2026-12-28: Edits visar alla ändringar i grupper (F-061, `renderEditsList`), och listor ritas om med `keepRows` i `js/keep.js` så att inget blinkar (B-060). Nya listor ska använda den.
 - 2026-12-27: Försvunna röster visas som Lost voice i To check (F-054, `lost.js`), Quiet, Loud och Laugh bara under More (B-059). Justeringar öppnas med ett klick i ljudvågen, med kontrollerna under den (`renderDock`), egen uppspelning (`playRange`) och tidskod i klockan (`editClock`) (F-055 till F-058).
 - 2026-12-27: Taket i mp3-exporten är −2 dB så att toppen håller sig under −1 efter kodningen (B-048).
@@ -65,6 +66,7 @@ Användarens beslut 2026-12-20:
 - To check, Fewer (2026-12-27, B-059): bara försvunna röster, hostningar och smällar. Högt, lågt och skratt finns under More.
 - Justeringar (2026-12-27): kontrollerna direkt under ljudvågen, en del spelas en gång med Repeat som val, och en skriven tidskod gäller det färdiga avsnittets tid.
 - To check är det appen hittat, Edits är allt som ändrats, även ljudjusteringar (2026-12-28, F-061).
+- Stoppas studioljudet sparas det som är klart, och Continue fortsätter där det slutade (2026-12-28, F-066).
 - Röstandelen räknas på talet i det färdiga avsnittet, utan pauser, och visas bredvid röstnamnen (2026-12-27, F-053).
 - Export ger bara studioljudet, aldrig originalet. Trycker man Export innan bearbetningen är klar väntar exporten och körs när den är klar (användarens beslut 2026-12-25, B-027).
 - Förval och projekt sparas i webbläsaren utan cookie-ruta, eftersom inget lämnar datorn (användarens beslut 2026-12-21).

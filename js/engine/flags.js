@@ -106,10 +106,10 @@ export const findFlags = (an, g, sens = 'fewer') => pickFlags(findCandidates(an,
 
 export const KIND_LABEL = { lost: 'Lost voice', cough: 'Cough', quiet: 'Quiet', loud: 'Loud', bang: 'Bang', laugh: 'Laugh' };
 export const KIND_HELP = {
-  lost: 'A voice may be turned down too much',
-  cough: 'A cough or throat clearing',
-  quiet: 'Quiet speech, check that it can be heard',
-  loud: 'Much louder than around it',
-  bang: 'A sudden knock or bang',
-  laugh: 'Laughter or other loud sound, kept more natural',
+  lost: 'Turned down too much?',
+  cough: 'Or throat clearing',
+  quiet: 'Can it be heard?',
+  loud: 'Louder than around it',
+  bang: 'A sudden knock',
+  laugh: 'Kept more natural',
 };
